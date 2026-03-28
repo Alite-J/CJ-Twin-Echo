@@ -1,0 +1,3758 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>时空双生 · 第一章（双人2D原型）</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #0b1020;
+        overflow: hidden;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif;
+        color: #e7e9ff;
+      }
+
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+      }
+
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      #topbar {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+
+      .panel {
+        pointer-events: none;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: rgba(12, 16, 36, 0.6);
+        border: 1px solid rgba(180, 190, 255, 0.14);
+        backdrop-filter: blur(8px);
+        max-width: min(560px, calc(100vw - 24px));
+        overflow: hidden;
+      }
+
+      .title {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+        opacity: 0.92;
+      }
+
+      .sub {
+        margin-top: 6px;
+        font-size: 12px;
+        line-height: 1.5;
+        opacity: 0.88;
+      }
+
+      #dialogueWrap {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 16px;
+        display: none;
+      }
+
+      #dialogue {
+        pointer-events: none;
+        margin: 0 auto;
+        max-width: 960px;
+        padding: 16px 16px 14px;
+        border-radius: 14px;
+        background: rgba(8, 10, 22, 0.75);
+        border: 1px solid rgba(220, 230, 255, 0.18);
+        backdrop-filter: blur(10px);
+      }
+
+      #speaker {
+        font-weight: 800;
+        font-size: 13px;
+        opacity: 0.92;
+      }
+
+      #line {
+        margin-top: 8px;
+        font-size: 14px;
+        line-height: 1.65;
+      }
+
+      #hint {
+        margin-top: 10px;
+        font-size: 12px;
+        opacity: 0.75;
+      }
+
+      #centerToast {
+        position: absolute;
+        left: 50%;
+        top: 46%;
+        transform: translate(-50%, -50%);
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: rgba(10, 14, 34, 0.7);
+        border: 1px solid rgba(180, 190, 255, 0.14);
+        backdrop-filter: blur(10px);
+        display: none;
+        text-align: center;
+        max-width: min(560px, calc(100vw - 32px));
+      }
+
+      #pickupHint {
+        position: absolute;
+        left: 50%;
+        top: 58%;
+        transform: translate(-50%, -50%);
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: rgba(10, 14, 34, 0.72);
+        border: 1px solid rgba(180, 190, 255, 0.14);
+        backdrop-filter: blur(10px);
+        display: none;
+        text-align: center;
+        max-width: min(560px, calc(100vw - 32px));
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.2px;
+      }
+
+      #bottomLeft {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        width: min(760px, calc(100vw - 24px));
+        max-width: min(760px, calc(100vw - 24px));
+        pointer-events: none;
+      }
+
+      .hpRow {
+        display: grid;
+        grid-template-columns: 84px 1fr;
+        grid-template-rows: auto auto;
+        column-gap: 10px;
+        row-gap: 6px;
+        align-items: center;
+        margin-top: 8px;
+      }
+
+      .hpName {
+        width: 84px;
+        font-weight: 800;
+        font-size: 12px;
+        opacity: 0.92;
+      }
+
+      .hpBar {
+        position: relative;
+        flex: 1;
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(10, 14, 26, 0.5);
+        overflow: hidden;
+        border: 1px solid rgba(220, 230, 255, 0.16);
+      }
+
+      .hpFill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        height: 100%;
+        width: 50%;
+        background: linear-gradient(90deg, rgba(255, 90, 139, 0.9), rgba(255, 210, 139, 0.9));
+      }
+
+      .hpMeta {
+        grid-column: 2 / 3;
+        width: 100%;
+        text-align: right;
+        font-size: 12px;
+        opacity: 0.78;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      #inventoryWrap {
+        position: absolute;
+        inset: 0;
+        display: none;
+        pointer-events: none;
+      }
+
+      #inventory {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(920px, calc(100vw - 32px));
+        border-radius: 16px;
+        background: rgba(8, 10, 22, 0.82);
+        border: 1px solid rgba(220, 230, 255, 0.18);
+        backdrop-filter: blur(12px);
+        padding: 14px 14px 12px;
+      }
+
+      .invTitle {
+        font-weight: 900;
+        font-size: 14px;
+        opacity: 0.92;
+      }
+
+      .invGrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 10px;
+      }
+
+      .invPanel {
+        border-radius: 14px;
+        padding: 10px 12px;
+        background: rgba(12, 16, 36, 0.5);
+        border: 1px solid rgba(180, 190, 255, 0.14);
+        min-height: 240px;
+      }
+
+      .invHead {
+        font-weight: 800;
+        font-size: 12px;
+        opacity: 0.86;
+      }
+
+      .invBody {
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.7;
+        opacity: 0.88;
+      }
+
+      .invText {
+        white-space: pre-wrap;
+      }
+
+      .invSlots {
+        margin-top: 10px;
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 8px;
+      }
+
+      .slot {
+        position: relative;
+        height: 58px;
+        border-radius: 12px;
+        background: rgba(10, 14, 26, 0.55);
+        border: 1px solid rgba(220, 230, 255, 0.12);
+        overflow: hidden;
+      }
+
+      .slotLabel {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        font-weight: 900;
+        font-size: 13px;
+        letter-spacing: 0.2px;
+        opacity: 0.92;
+      }
+
+      .slotCount {
+        position: absolute;
+        right: 8px;
+        bottom: 8px;
+        font-size: 12px;
+        font-weight: 900;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(230, 235, 255, 0.1);
+        border: 1px solid rgba(230, 235, 255, 0.14);
+        opacity: 0.88;
+        min-width: 22px;
+        text-align: center;
+      }
+
+      .cursorAdult {
+        box-shadow: 0 0 0 2px rgba(159, 231, 255, 0.95), 0 0 0 6px rgba(159, 231, 255, 0.18);
+      }
+
+      .cursorChild {
+        box-shadow: 0 0 0 2px rgba(255, 210, 139, 0.95), 0 0 0 6px rgba(255, 210, 139, 0.18);
+      }
+
+      .cursorAdult.cursorChild {
+        box-shadow:
+          0 0 0 2px rgba(159, 231, 255, 0.95),
+          0 0 0 5px rgba(255, 210, 139, 0.95),
+          0 0 0 9px rgba(255, 210, 139, 0.14);
+      }
+
+      .slotHeld {
+        border-color: rgba(255, 180, 207, 0.36);
+        background: rgba(255, 180, 207, 0.08);
+      }
+
+      .invHands {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .handBox {
+        border-radius: 14px;
+        padding: 10px 12px;
+        background: rgba(12, 16, 36, 0.45);
+        border: 1px solid rgba(180, 190, 255, 0.14);
+        min-height: 70px;
+      }
+
+      .handHead {
+        font-weight: 900;
+        font-size: 12px;
+        opacity: 0.88;
+      }
+
+      .handBody {
+        margin-top: 6px;
+        font-size: 13px;
+        opacity: 0.88;
+        white-space: pre-wrap;
+      }
+
+      .handAdult {
+        border-color: rgba(159, 231, 255, 0.38);
+        box-shadow: 0 0 0 1px rgba(159, 231, 255, 0.12) inset;
+      }
+
+      .handChild {
+        border-color: rgba(255, 210, 139, 0.38);
+        box-shadow: 0 0 0 1px rgba(255, 210, 139, 0.12) inset;
+      }
+
+      .charGrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 8px;
+      }
+
+      .charBox {
+        border-radius: 14px;
+        padding: 10px 12px;
+        background: rgba(12, 16, 36, 0.45);
+        border: 1px solid rgba(180, 190, 255, 0.14);
+        min-height: 240px;
+      }
+
+      .charAdult {
+        border-color: rgba(159, 231, 255, 0.38);
+        box-shadow: 0 0 0 1px rgba(159, 231, 255, 0.12) inset;
+      }
+
+      .charChild {
+        border-color: rgba(255, 210, 139, 0.38);
+        box-shadow: 0 0 0 1px rgba(255, 210, 139, 0.12) inset;
+      }
+
+      .charName {
+        font-weight: 900;
+        font-size: 13px;
+        opacity: 0.92;
+      }
+
+      .charSilhouette {
+        margin-top: 10px;
+        height: 72px;
+        border-radius: 12px;
+        background: rgba(10, 14, 26, 0.55);
+        border: 1px solid rgba(220, 230, 255, 0.12);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0.88;
+      }
+
+      .charImg {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        image-rendering: pixelated;
+        filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+      }
+
+      .equipGrid {
+        margin-top: 10px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .equipSlot {
+        position: relative;
+        height: 62px;
+        border-radius: 12px;
+        background: rgba(10, 14, 26, 0.55);
+        border: 1px solid rgba(220, 230, 255, 0.12);
+        overflow: hidden;
+      }
+
+      .equipName {
+        position: absolute;
+        left: 10px;
+        top: 8px;
+        font-size: 12px;
+        font-weight: 900;
+        opacity: 0.75;
+      }
+
+      .equipItem {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 8px;
+        font-size: 13px;
+        font-weight: 900;
+        opacity: 0.92;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .invHint {
+        margin-top: 10px;
+        font-size: 12px;
+        opacity: 0.72;
+      }
+
+      #startMenu {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 40;
+        background: rgba(0, 0, 0, 0.68);
+        backdrop-filter: blur(6px);
+      }
+
+      .startCard {
+        width: min(720px, calc(100vw - 48px));
+        padding: 22px 22px 18px;
+        border-radius: 18px;
+        background: rgba(10, 14, 26, 0.86);
+        border: 1px solid rgba(169, 184, 255, 0.16);
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+      }
+
+      .startTitle {
+        font-size: 30px;
+        font-weight: 900;
+        letter-spacing: 2px;
+      }
+
+      .startSub {
+        margin-top: 8px;
+        opacity: 0.78;
+        font-size: 13px;
+      }
+
+      .startActions {
+        margin-top: 16px;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .startBtn {
+        border: 1px solid rgba(169, 184, 255, 0.2);
+        background: rgba(169, 184, 255, 0.12);
+        color: rgba(230, 235, 255, 0.92);
+        font-weight: 900;
+        padding: 10px 14px;
+        border-radius: 12px;
+        cursor: pointer;
+      }
+
+      .startBtn:hover {
+        background: rgba(169, 184, 255, 0.16);
+      }
+
+      #startHelp {
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(169, 184, 255, 0.12);
+        font-size: 13px;
+        line-height: 1.6;
+        opacity: 0.9;
+        display: none;
+      }
+
+      #introVideoWrap {
+        position: absolute;
+        inset: 0;
+        display: none;
+        z-index: 50;
+        background: rgba(0, 0, 0, 1);
+        align-items: center;
+        justify-content: center;
+      }
+
+      #introVideo {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: rgba(0, 0, 0, 1);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <canvas id="game" width="1280" height="720"></canvas>
+      <div id="hud">
+        <div id="topbar">
+          <div class="panel">
+            <div class="title" id="sceneTitle">第一关：回声的走廊</div>
+            <div class="sub" id="objective"></div>
+          </div>
+          <div class="panel">
+            <div class="title">双人操作</div>
+            <div class="sub">
+              成年我：A/D 移动，W 跳跃，S 下落穿透，Q 剑气，F 拾取，E 喝药回血，G 冲刺，J 攻击<br />
+              小时候：←/→ 移动，↑ 跳跃，↓ 下落穿透，Enter 互动，F 拾取，“，” 喝药回血，Left Shift 冲刺，/ 射箭（自动瞄准最近敌人）<br />
+              Tab：打开/关闭背包
+            </div>
+          </div>
+        </div>
+
+        <div id="centerToast"></div>
+        <div id="pickupHint">按 F 拾取</div>
+
+        <div id="startMenu">
+          <div class="startCard">
+            <div class="startTitle">迷失</div>
+            <div class="startSub">按“开始游戏”或 Space/Enter 进入</div>
+            <div class="startActions">
+              <button class="startBtn" id="startBtn">开始游戏</button>
+              <button class="startBtn" id="startHelpBtn">操作说明</button>
+            </div>
+            <div id="startHelp">
+              成年我：A/D 移动，W 跳跃，S 下落穿透，Q 剑气，F 拾取，E 喝药回血，G 冲刺，J 攻击<br />
+              小时候：←/→ 移动，↑ 跳跃，↓ 下落穿透，Enter 互动，F 拾取，“，” 喝药回血，Left Shift 冲刺，/ 射箭（自动瞄准最近敌人）<br />
+              Tab：打开/关闭背包
+            </div>
+          </div>
+        </div>
+
+        <div id="introVideoWrap">
+          <video id="introVideo" src="开头.mp4" playsinline></video>
+        </div>
+
+        <div id="dialogueWrap">
+          <div id="dialogue">
+            <div id="speaker"></div>
+            <div id="line"></div>
+            <div id="hint">空格继续</div>
+          </div>
+        </div>
+
+        <div id="bottomLeft" class="panel">
+          <div class="title">状态</div>
+          <div class="hpRow">
+            <div class="hpName" id="hpNameA"></div>
+            <div class="hpBar"><div class="hpFill" id="hpFillA"></div></div>
+            <div class="hpMeta" id="hpMetaA"></div>
+          </div>
+          <div class="hpRow">
+            <div class="hpName" id="hpNameB"></div>
+            <div class="hpBar"><div class="hpFill" id="hpFillB"></div></div>
+            <div class="hpMeta" id="hpMetaB"></div>
+          </div>
+        </div>
+
+        <div id="inventoryWrap">
+          <div id="inventory">
+            <div class="invTitle">背包</div>
+            <div class="invGrid">
+              <div class="invPanel">
+                <div class="invHead">物品</div>
+                <div class="invBody">
+                  <div class="invSlots" id="invSlots"></div>
+                  <div class="invHands">
+                    <div class="handBox handAdult">
+                      <div class="handHead">成年我（WASD移动 / Caps确认）</div>
+                      <div class="handBody" id="invHandA"></div>
+                    </div>
+                    <div class="handBox handChild">
+                      <div class="handHead">小时候（方向键移动 / Enter确认）</div>
+                      <div class="handBody" id="invHandB"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="invPanel">
+                <div class="invHead">人物与装备</div>
+                <div class="invBody">
+                  <div class="charGrid">
+                    <div class="charBox charAdult">
+                      <div class="charName" id="charNameA"></div>
+                      <div class="charSilhouette">
+                        <img class="charImg" id="charImgA" alt="成年我" />
+                      </div>
+                      <div class="equipGrid">
+                        <div class="equipSlot" id="equipA_weapon">
+                          <div class="equipName">武器</div>
+                          <div class="equipItem" id="equipA_weapon_item"></div>
+                        </div>
+                        <div class="equipSlot" id="equipA_head">
+                          <div class="equipName">头部</div>
+                          <div class="equipItem" id="equipA_head_item"></div>
+                        </div>
+                        <div class="equipSlot" id="equipA_body">
+                          <div class="equipName">身体</div>
+                          <div class="equipItem" id="equipA_body_item"></div>
+                        </div>
+                        <div class="equipSlot" id="equipA_potion">
+                          <div class="equipName">药剂</div>
+                          <div class="equipItem" id="equipA_potion_item"></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="charBox charChild">
+                      <div class="charName" id="charNameB"></div>
+                      <div class="charSilhouette">
+                        <img class="charImg" id="charImgB" alt="小时候的我" />
+                      </div>
+                      <div class="equipGrid">
+                        <div class="equipSlot" id="equipB_weapon">
+                          <div class="equipName">武器</div>
+                          <div class="equipItem" id="equipB_weapon_item"></div>
+                        </div>
+                        <div class="equipSlot" id="equipB_head">
+                          <div class="equipName">头部</div>
+                          <div class="equipItem" id="equipB_head_item"></div>
+                        </div>
+                        <div class="equipSlot" id="equipB_body">
+                          <div class="equipName">身体</div>
+                          <div class="equipItem" id="equipB_body_item"></div>
+                        </div>
+                        <div class="equipSlot" id="equipB_potion">
+                          <div class="equipName">药剂</div>
+                          <div class="equipItem" id="equipB_potion_item"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="invHint">Tab 关闭。背包打开时游戏暂停。每个格子最多叠 5 个相同物品。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      const ui = {
+        topbar: document.getElementById("topbar"),
+        sceneTitle: document.getElementById("sceneTitle"),
+        objective: document.getElementById("objective"),
+        dialogueWrap: document.getElementById("dialogueWrap"),
+        speaker: document.getElementById("speaker"),
+        line: document.getElementById("line"),
+        hint: document.getElementById("hint"),
+        toast: document.getElementById("centerToast"),
+        pickupHint: document.getElementById("pickupHint"),
+        startMenu: document.getElementById("startMenu"),
+        startBtn: document.getElementById("startBtn"),
+        startHelpBtn: document.getElementById("startHelpBtn"),
+        startHelp: document.getElementById("startHelp"),
+        introVideoWrap: document.getElementById("introVideoWrap"),
+        introVideo: document.getElementById("introVideo"),
+        hpNameA: document.getElementById("hpNameA"),
+        hpFillA: document.getElementById("hpFillA"),
+        hpMetaA: document.getElementById("hpMetaA"),
+        hpNameB: document.getElementById("hpNameB"),
+        hpFillB: document.getElementById("hpFillB"),
+        hpMetaB: document.getElementById("hpMetaB"),
+        inventoryWrap: document.getElementById("inventoryWrap"),
+        invSlots: document.getElementById("invSlots"),
+        invHandA: document.getElementById("invHandA"),
+        invHandB: document.getElementById("invHandB"),
+        charNameA: document.getElementById("charNameA"),
+        charNameB: document.getElementById("charNameB"),
+        charImgA: document.getElementById("charImgA"),
+        charImgB: document.getElementById("charImgB"),
+        equipA_weapon: document.getElementById("equipA_weapon"),
+        equipA_head: document.getElementById("equipA_head"),
+        equipA_body: document.getElementById("equipA_body"),
+        equipA_potion: document.getElementById("equipA_potion"),
+        equipB_weapon: document.getElementById("equipB_weapon"),
+        equipB_head: document.getElementById("equipB_head"),
+        equipB_body: document.getElementById("equipB_body"),
+        equipB_potion: document.getElementById("equipB_potion"),
+        equipA_weapon_item: document.getElementById("equipA_weapon_item"),
+        equipA_head_item: document.getElementById("equipA_head_item"),
+        equipA_body_item: document.getElementById("equipA_body_item"),
+        equipA_potion_item: document.getElementById("equipA_potion_item"),
+        equipB_weapon_item: document.getElementById("equipB_weapon_item"),
+        equipB_head_item: document.getElementById("equipB_head_item"),
+        equipB_body_item: document.getElementById("equipB_body_item"),
+        equipB_potion_item: document.getElementById("equipB_potion_item"),
+      };
+
+      const nowMs = () => performance.now();
+
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+      const rectsOverlap = (a, b) =>
+        a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+      const ease = (t) => 1 - Math.pow(1 - t, 3);
+
+      const keys = new Map();
+      const pressed = new Set();
+      window.addEventListener("keydown", (e) => {
+        if (keys.get(e.code) !== true) pressed.add(e.code);
+        keys.set(e.code, true);
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab", "F5"].includes(e.code)) e.preventDefault();
+      });
+      window.addEventListener("keyup", (e) => keys.set(e.code, false));
+
+      const input = {
+        down(code) {
+          return keys.get(code) === true;
+        },
+        pressed(code) {
+          return pressed.has(code) === true;
+        },
+      };
+
+      const skipLevel = () => {
+        const scene = getScene();
+        const idx = SCENES.findIndex((s) => s.id === scene.id);
+        if (idx === -1) return;
+        const next = SCENES[idx + 1]?.id ?? "end";
+        if (audio) audio.beep(660, 0.06, 0.02);
+        resetForScene(next);
+      };
+
+      const startGame = () => {
+        world.ui.startMenuOpen = false;
+        ui.startMenu.style.display = "none";
+        ui.topbar.style.display = "none";
+
+        ui.introVideoWrap.style.display = "flex";
+        ui.introVideo.currentTime = 0;
+        ui.introVideo.muted = true;
+        ui.introVideo.play().catch(() => {});
+      };
+
+      const finishIntro = () => {
+        ui.introVideo.pause();
+        ui.introVideoWrap.style.display = "none";
+        ui.topbar.style.display = "flex";
+        resetForScene("school");
+        pressed.clear();
+      };
+
+      const createAudio = () => {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return null;
+        const ctx = new AudioContext();
+        const beep = (freq, duration, gain) => {
+          if (ctx.state === "suspended") ctx.resume();
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          g.gain.value = gain;
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+        };
+        return { ctx, beep };
+      };
+
+      const audio = createAudio();
+
+      const COLORS = {
+        adult: "#9fe7ff",
+        child: "#ffd28b",
+        dog: "#c5c7d8",
+        box: "#cdb6ff",
+        platform: "#1c2448",
+        platformTop: "#2b3770",
+        shard: "#a9b8ff",
+        gate: "#7e8bff",
+        switch: "#ffb4cf",
+        danger: "#ff5a8b",
+      };
+
+      const TILE = 32;
+      const ZOOM = 1.35;
+
+      const buildEnemy = (sceneId, e, i) => {
+        const id = e.id ?? `${sceneId}-enemy-${i}`;
+        const kind = e.kind ?? "small";
+        if (kind === "boss") {
+          const maxHp = e.maxHp ?? 520;
+          return {
+            id,
+            kind,
+            variant: e.variant ?? "boss",
+            spawnTag: e.spawnTag ?? null,
+            x: e.x,
+            y: e.y,
+            spawnX: e.x,
+            spawnY: e.y,
+            w: e.w ?? 150,
+            h: e.h ?? 150,
+            vx: 0,
+            vy: 0,
+            grounded: false,
+            maxHp,
+            hp: maxHp,
+            attackCd: 0.45,
+            facing: 1,
+            phase: 1,
+            mode: "fly",
+            glowT: 0,
+            slash: { time: 0, cooldown: 0, animT: 0, hit: false },
+            dead: false,
+          };
+        }
+        if (kind === "medium") {
+          const maxHp = e.maxHp ?? 220;
+          return {
+            id,
+            kind,
+            variant: e.variant ?? "purple",
+            spawnTag: e.spawnTag ?? null,
+            x: e.x,
+            y: e.y,
+            spawnX: e.x,
+            spawnY: e.y,
+            w: e.w ?? 56,
+            h: e.h ?? 70,
+            vx: 0,
+            vy: 0,
+            grounded: false,
+            maxHp,
+            hp: maxHp,
+            phase: 1,
+            meleeCd: 0,
+            rangedCd: 0.9,
+            summonCd: 0.9,
+            summoned: false,
+            mode: "fly",
+            weakCd: 4.8,
+            weakT: 0,
+            radialCd: 0.8,
+            radialStep: 0,
+            dead: false,
+          };
+        }
+        const maxHp = e.maxHp ?? 55;
+        return {
+          id,
+          kind: "small",
+          variant: e.variant ?? "purple",
+          spawnTag: e.spawnTag ?? null,
+          x: e.x,
+          y: e.y,
+          spawnX: e.x,
+          spawnY: e.y,
+          w: e.w ?? 40,
+          h: e.h ?? 54,
+          vx: 0,
+          vy: 0,
+          grounded: false,
+          maxHp,
+          hp: maxHp,
+          meleeCd: 0,
+          dead: false,
+        };
+      };
+
+      const makeScene = (id, name, background, width, height, config) => ({
+        id,
+        name,
+        background,
+        w: width,
+        h: height,
+        platforms: config.platforms ?? [],
+        passThroughPlatforms: config.passThroughPlatforms ?? [],
+        shards: (config.shards ?? []).map((s) => ({ ...s, collected: false })),
+        triggers: (config.triggers ?? []).map((t) => ({ ...t, fired: false })),
+        hazards: config.hazards ?? [],
+        enemies: (config.enemies ?? []).map((e, i) => buildEnemy(id, e, i)),
+        stateDefault: { ...(config.state ?? {}) },
+        state: { ...(config.state ?? {}) },
+        boxes: (config.boxes ?? []).map((b, i) => ({
+          id: b.id ?? `${id}-box-${i}`,
+          x: b.x,
+          y: b.y,
+          spawnX: b.x,
+          spawnY: b.y,
+          w: b.w ?? 44,
+          h: b.h ?? 34,
+          vx: 0,
+          vy: 0,
+          grounded: false,
+        })),
+        gate: config.gate ?? null,
+        switches: (config.switches ?? []).map((s) => ({ ...s, pressed: false })),
+        exits: config.exits ?? [],
+        requiredShards: config.requiredShards ?? 0,
+      });
+
+      const SCENES = [
+        makeScene(
+          "school",
+          "学校：回声的走廊",
+          { type: "gradient", a: "#0e1d2e", b: "#1a2a5a", glow: "#a4b7ff" },
+          2800,
+          900,
+          {
+            platforms: [
+              { x: 0, y: 820, w: 2800, h: 80 },
+              { x: 340, y: 720, w: 380, h: 28 },
+              { x: 820, y: 660, w: 300, h: 28 },
+              { x: 1240, y: 600, w: 360, h: 28 },
+              { x: 1700, y: 700, w: 420, h: 28 },
+              { x: 2240, y: 640, w: 340, h: 28 },
+            ],
+            passThroughPlatforms: [
+              { x: 520, y: 770, w: 240, h: 18 },
+              { x: 1520, y: 770, w: 240, h: 18 },
+            ],
+            shards: [
+              { x: 420, y: 680, r: 12, label: "粉笔" },
+              { x: 900, y: 620, r: 12, label: "铃声" },
+              { x: 1310, y: 560, r: 12, label: "操场风" },
+              { x: 2340, y: 600, r: 12, label: "同桌的笑" },
+            ],
+            requiredShards: 4,
+            boxes: [
+              { id: "boxA", x: 560, y: 740, w: 48, h: 36 },
+              { id: "boxB", x: 640, y: 740, w: 48, h: 36 },
+            ],
+            switches: [
+              { id: "s1", x: 1020, y: 792, w: 44, h: 16, role: "adult" },
+              { id: "s2", x: 1160, y: 792, w: 44, h: 16, role: "child" },
+            ],
+            gate: { x: 1440, y: 724, w: 110, h: 96, open: false, label: "走廊门" },
+            triggers: [
+              {
+                id: "misunderstand",
+                zone: { x: 690, y: 610, w: 280, h: 120 },
+                sequence: [
+                  { who: "小时候的我", text: "你看起来好累。是因为长大吗？" },
+                  { who: "成年我", text: "长大不是坏事。只是有时候，压力会把人压扁。" },
+                  { who: "小时候的我", text: "那我现在的努力，会不会最后也变成这样？" },
+                  { who: "成年我", text: "我不想你害怕。所以我才不敢说。" },
+                  { who: "小时候的我", text: "可你越不说，我越觉得你把未来当成了灾难。" },
+                ],
+              },
+              {
+                id: "dog2",
+                zone: { x: 1660, y: 660, w: 300, h: 120 },
+                sequence: [
+                  { who: "小狗", text: "呜……汪。" },
+                  { who: "成年我", text: "它好像在劝我们别吵。" },
+                  { who: "小时候的我", text: "你说你迷路，但你连我家味道都记得。" },
+                  { who: "成年我", text: "……我没想骗你。我只是怕你失望。" },
+                ],
+              },
+            ],
+            exits: [{ x: 2660, y: 690, w: 140, h: 140, to: "playground" }],
+          }
+        ),
+        makeScene(
+          "playground",
+          "游乐场：旋转的光",
+          { type: "gradient", a: "#1b1032", b: "#2e1753", glow: "#ff9bd7" },
+          3000,
+          900,
+          {
+            platforms: [
+              { x: 0, y: 820, w: 3000, h: 80 },
+              { x: 360, y: 700, w: 340, h: 28 },
+              { x: 820, y: 620, w: 320, h: 28 },
+              { x: 1260, y: 540, w: 320, h: 28 },
+              { x: 1680, y: 620, w: 320, h: 28 },
+              { x: 2140, y: 700, w: 380, h: 28 },
+            ],
+            passThroughPlatforms: [
+              { x: 80, y: 760, w: 280, h: 18 },
+              { x: 1500, y: 770, w: 220, h: 18 },
+            ],
+            enemies: [
+              { kind: "small", x: 1180, y: 766, variant: "purple", spawnTag: "initial", maxHp: 60 },
+              { kind: "small", x: 1380, y: 766, variant: "purple", spawnTag: "initial", maxHp: 60 },
+            ],
+            state: { bossSpawned: false, bossDefeated: false, arenaActive: false },
+            shards: [
+              { x: 420, y: 660, r: 12, label: "棉花糖" },
+              { x: 900, y: 580, r: 12, label: "旋转木马" },
+              { x: 1320, y: 500, r: 12, label: "摩天轮灯" },
+              { x: 2200, y: 660, r: 12, label: "放学路" },
+            ],
+            requiredShards: 4,
+            triggers: [
+              {
+                id: "fight",
+                zone: { x: 1120, y: 500, w: 420, h: 170 },
+                sequence: [
+                  { who: "小时候的我", text: "你一直躲着回答。你是不是……就是我？" },
+                  { who: "成年我", text: "如果我说是，你会怎么想？" },
+                  { who: "小时候的我", text: "我会觉得未来把你弄坏了。" },
+                  { who: "成年我", text: "不是未来弄坏我，是我把所有事都一个人扛着。" },
+                  { who: "小时候的我", text: "那我现在的开心算什么？会不会全都消失？" },
+                  { who: "小狗", text: "汪！汪汪！" },
+                ],
+              },
+              {
+                id: "seed",
+                zone: { x: 2360, y: 650, w: 360, h: 170 },
+                sequence: [
+                  { who: "成年我", text: "我不是来抢走你的快乐。我是来把它捡回来。" },
+                  { who: "小时候的我", text: "那就别再装作没事。你可以累，但别把自己丢了。" },
+                  { who: "成年我", text: "……好。我们先一起把门打开。然后我会试着说清楚。" },
+                ],
+              },
+            ],
+            gate: { x: 2760, y: 724, w: 120, h: 96, open: false, label: "记忆出口" },
+            exits: [{ x: 2860, y: 690, w: 140, h: 140, to: "street" }],
+          }
+        ),
+        makeScene(
+          "street",
+          "街道：裂缝的风",
+          { type: "gradient", a: "#0c1725", b: "#122a3c", glow: "#9fe7ff" },
+          200000,
+          900,
+          {
+            platforms: [
+              { x: 0, y: 820, w: 200000, h: 80 },
+            ],
+            passThroughPlatforms: [],
+            hazards: [],
+            enemies: [{ kind: "boss", x: 360, y: 160, maxHp: 520 }],
+            shards: [],
+            requiredShards: 0,
+            state: { bossDefeated: false, portal: null, arenaActive: false, arena: null },
+          }
+        ),
+        makeScene(
+          "end",
+          "终点",
+          { type: "gradient", a: "#090d18", b: "#151a2f", glow: "#ffd28b" },
+          1200,
+          900,
+          { platforms: [{ x: 0, y: 820, w: 1200, h: 80 }] }
+        ),
+      ];
+
+      const dialogueState = {
+        active: false,
+        queue: [],
+        index: 0,
+      };
+
+      const showToast = (text, ms) => {
+        ui.toast.textContent = text;
+        ui.toast.style.display = "block";
+        window.clearTimeout(showToast._t);
+        showToast._t = window.setTimeout(() => {
+          ui.toast.style.display = "none";
+        }, ms);
+      };
+
+      const startDialogue = (sequence) => {
+        world.ui.inventoryOpen = false;
+        ui.inventoryWrap.style.display = "none";
+        dialogueState.active = true;
+        dialogueState.queue = sequence;
+        dialogueState.index = 0;
+        ui.dialogueWrap.style.display = "block";
+        ui.hint.textContent = "空格继续";
+        syncDialogueUI();
+        if (audio) audio.beep(520, 0.06, 0.03);
+      };
+
+      const endDialogue = () => {
+        dialogueState.active = false;
+        dialogueState.queue = [];
+        dialogueState.index = 0;
+        ui.dialogueWrap.style.display = "none";
+      };
+
+      const syncDialogueUI = () => {
+        const item = dialogueState.queue[dialogueState.index];
+        ui.speaker.textContent = item?.who ?? "";
+        ui.line.textContent = item?.text ?? "";
+      };
+
+      const advanceDialogue = () => {
+        if (!dialogueState.active) return;
+        const next = dialogueState.index + 1;
+        if (next >= dialogueState.queue.length) {
+          endDialogue();
+          if (audio) audio.beep(392, 0.07, 0.02);
+          return;
+        }
+        dialogueState.index = next;
+        syncDialogueUI();
+        if (audio) audio.beep(610, 0.05, 0.02);
+      };
+
+      const cooldownText = (v) => (v <= 0 ? "就绪" : `${v.toFixed(1)}s`);
+
+      const INV_W = 6;
+      const INV_H = 6;
+      const INV_CAP = 5;
+
+      const invIndex = (x, y) => y * INV_W + x;
+      const invClampX = (x) => clamp(x, 0, INV_W - 1);
+      const invClampY = (y) => clamp(y, 0, INV_H - 1);
+
+      const invStackText = (s) => (s ? `${s.label}\n×${s.count}` : "（空）");
+
+      const addItemToInventory = (itemId, label, count = 1, kind = "misc", equipSlot = null, stats = null, heal = 0) => {
+        let left = count;
+        while (left > 0) {
+          let placed = false;
+          for (const slot of world.inventory.slots) {
+            if (!slot) continue;
+            if (slot.id !== itemId) continue;
+            if (slot.count >= INV_CAP) continue;
+            slot.count += 1;
+            left -= 1;
+            placed = true;
+            if (left <= 0) break;
+          }
+          if (placed) continue;
+          const emptyIdx = world.inventory.slots.findIndex((s) => !s);
+          if (emptyIdx === -1) {
+            showToast("背包已满。", 700);
+            break;
+          }
+          world.inventory.slots[emptyIdx] = { id: itemId, label, count: 1, kind, equipSlot, stats, heal };
+          left -= 1;
+        }
+      };
+
+      const equipKeyFromCursor = (x, y) => {
+        if (x === 0 && y === 0) return "weapon";
+        if (x === 1 && y === 0) return "head";
+        if (x === 0 && y === 1) return "body";
+        return "potion";
+      };
+
+      const tryGiveToHandOrInventory = (handKey, stack) => {
+        const hand = world.ui[handKey];
+        if (!hand) {
+          world.ui[handKey] = { stack: { ...stack }, fromIndex: -1 };
+          return;
+        }
+        if (hand.stack.id === stack.id && hand.stack.count < INV_CAP) {
+          const can = INV_CAP - hand.stack.count;
+          const move = Math.min(can, stack.count);
+          hand.stack.count += move;
+          stack.count -= move;
+        }
+        if (stack.count > 0)
+          addItemToInventory(
+            stack.id,
+            stack.label,
+            stack.count,
+            stack.kind ?? "misc",
+            stack.equipSlot ?? null,
+            stack.stats ?? null,
+            stack.heal ?? 0
+          );
+      };
+
+      const countItem = (itemId) => {
+        let c = 0;
+        for (const s of world.inventory.slots) if (s?.id === itemId) c += s.count;
+        if (world.ui.handAdult?.stack?.id === itemId) c += world.ui.handAdult.stack.count;
+        if (world.ui.handChild?.stack?.id === itemId) c += world.ui.handChild.stack.count;
+        if (adult.equipment.potion?.id === itemId) c += adult.equipment.potion.count;
+        if (child.equipment.potion?.id === itemId) c += child.equipment.potion.count;
+        return c;
+      };
+
+      const consumeOneFromInventory = (itemId) => {
+        if (adult.equipment.potion?.id === itemId && adult.equipment.potion.count > 0) {
+          adult.equipment.potion.count -= 1;
+          if (adult.equipment.potion.count <= 0) adult.equipment.potion = null;
+          return true;
+        }
+        if (child.equipment.potion?.id === itemId && child.equipment.potion.count > 0) {
+          child.equipment.potion.count -= 1;
+          if (child.equipment.potion.count <= 0) child.equipment.potion = null;
+          return true;
+        }
+        for (let i = 0; i < world.inventory.slots.length; i++) {
+          const s = world.inventory.slots[i];
+          if (!s || s.id !== itemId) continue;
+          s.count -= 1;
+          if (s.count <= 0) world.inventory.slots[i] = null;
+          return true;
+        }
+        return false;
+      };
+
+      const inventoryConfirm = (who) => {
+        const cursor = who === "adult" ? world.ui.cursorAdult : world.ui.cursorChild;
+        const equipCursor = who === "adult" ? world.ui.equipCursorAdult : world.ui.equipCursorChild;
+        const focusKey = who === "adult" ? "focusAdult" : "focusChild";
+        const handKey = who === "adult" ? "handAdult" : "handChild";
+        const player = who === "adult" ? adult : child;
+        const focus = world.ui[focusKey];
+
+        const hand = world.ui[handKey];
+        if (focus === "equip") {
+          const slotKey = equipKeyFromCursor(equipCursor.x, equipCursor.y);
+          const equipped = player.equipment[slotKey];
+
+          if (!hand) {
+            if (!equipped) return;
+            world.ui[handKey] = { stack: { ...equipped }, fromIndex: -1 };
+            player.equipment[slotKey] = null;
+            return;
+          }
+
+          const held = hand.stack;
+          if (slotKey === "potion") {
+            if (held.kind !== "consumable" || !String(held.id).startsWith("potion:")) {
+              showToast("这里只能放药剂。", 600);
+              return;
+            }
+            if (!equipped) {
+              player.equipment[slotKey] = held;
+              world.ui[handKey] = null;
+              return;
+            }
+            if (equipped.id === held.id && equipped.count < INV_CAP) {
+              const can = INV_CAP - equipped.count;
+              const move = Math.min(can, held.count);
+              equipped.count += move;
+              held.count -= move;
+              if (held.count <= 0) world.ui[handKey] = null;
+              return;
+            }
+            player.equipment[slotKey] = held;
+            world.ui[handKey] = { stack: { ...equipped }, fromIndex: -1 };
+            return;
+          } else {
+            if (held.kind !== "equip" || held.equipSlot !== slotKey) {
+              showToast("这件物品不能装备到这里。", 600);
+              return;
+            }
+          }
+
+          const takeOne = { ...held, count: 1 };
+          held.count -= 1;
+          if (held.count <= 0) world.ui[handKey] = null;
+
+          if (!equipped) {
+            player.equipment[slotKey] = takeOne;
+            return;
+          }
+
+          player.equipment[slotKey] = takeOne;
+          tryGiveToHandOrInventory(handKey, { ...equipped, count: 1 });
+          return;
+        }
+
+        const idx = invIndex(cursor.x, cursor.y);
+        const slot = world.inventory.slots[idx];
+
+        if (!hand) {
+          if (!slot) return;
+          world.ui[handKey] = { stack: { ...slot }, fromIndex: idx };
+          world.inventory.slots[idx] = null;
+          return;
+        }
+
+        const held = hand.stack;
+        if (!slot) {
+          world.inventory.slots[idx] = held;
+          world.ui[handKey] = null;
+          return;
+        }
+
+        if (slot.id === held.id && slot.count < INV_CAP) {
+          const can = INV_CAP - slot.count;
+          const move = Math.min(can, held.count);
+          slot.count += move;
+          held.count -= move;
+          if (held.count <= 0) world.ui[handKey] = null;
+          return;
+        }
+
+        world.inventory.slots[idx] = held;
+        world.ui[handKey] = { stack: { ...slot }, fromIndex: idx };
+      };
+
+      const updateInventoryInputs = () => {
+        const moveBag = (who, dx, dy) => {
+          const cursor = who === "adult" ? world.ui.cursorAdult : world.ui.cursorChild;
+          const focusKey = who === "adult" ? "focusAdult" : "focusChild";
+          const equipCursor = who === "adult" ? world.ui.equipCursorAdult : world.ui.equipCursorChild;
+
+          const nextX = invClampX(cursor.x + dx);
+          const nextY = invClampY(cursor.y + dy);
+
+          if (dx > 0 && cursor.x === INV_W - 1) {
+            world.ui[focusKey] = "equip";
+            equipCursor.x = 0;
+            equipCursor.y = 0;
+            return;
+          }
+
+          cursor.x = nextX;
+          cursor.y = nextY;
+        };
+
+        const moveEquip = (who, dx, dy) => {
+          const focusKey = who === "adult" ? "focusAdult" : "focusChild";
+          const equipCursor = who === "adult" ? world.ui.equipCursorAdult : world.ui.equipCursorChild;
+          const cursor = who === "adult" ? world.ui.cursorAdult : world.ui.cursorChild;
+
+          const nx = clamp(equipCursor.x + dx, 0, 1);
+          const ny = clamp(equipCursor.y + dy, 0, 1);
+
+          if (dx < 0 && equipCursor.x === 0) {
+            world.ui[focusKey] = "bag";
+            cursor.x = INV_W - 1;
+            return;
+          }
+
+          equipCursor.x = nx;
+          equipCursor.y = ny;
+        };
+
+        if (world.ui.focusAdult === "bag") {
+          if (input.pressed("KeyW")) moveBag("adult", 0, -1);
+          if (input.pressed("KeyS")) moveBag("adult", 0, 1);
+          if (input.pressed("KeyA")) moveBag("adult", -1, 0);
+          if (input.pressed("KeyD")) moveBag("adult", 1, 0);
+        } else {
+          if (input.pressed("KeyW")) moveEquip("adult", 0, -1);
+          if (input.pressed("KeyS")) moveEquip("adult", 0, 1);
+          if (input.pressed("KeyA")) moveEquip("adult", -1, 0);
+          if (input.pressed("KeyD")) moveEquip("adult", 1, 0);
+        }
+
+        if (world.ui.focusChild === "bag") {
+          if (input.pressed("ArrowUp")) moveBag("child", 0, -1);
+          if (input.pressed("ArrowDown")) moveBag("child", 0, 1);
+          if (input.pressed("ArrowLeft")) moveBag("child", -1, 0);
+          if (input.pressed("ArrowRight")) moveBag("child", 1, 0);
+        } else {
+          if (input.pressed("ArrowUp")) moveEquip("child", 0, -1);
+          if (input.pressed("ArrowDown")) moveEquip("child", 0, 1);
+          if (input.pressed("ArrowLeft")) moveEquip("child", -1, 0);
+          if (input.pressed("ArrowRight")) moveEquip("child", 1, 0);
+        }
+
+        if (input.pressed("CapsLock")) inventoryConfirm("adult");
+        if (input.pressed("Enter")) inventoryConfirm("child");
+      };
+
+      const syncStatusUI = () => {
+        ui.hpNameA.textContent = adult.name;
+        ui.hpNameB.textContent = child.name;
+
+        ui.hpFillA.style.width = `${clamp(adult.hp / adult.maxHp, 0, 1) * 100}%`;
+        ui.hpFillB.style.width = `${clamp(child.hp / child.maxHp, 0, 1) * 100}%`;
+        ui.hpFillA.style.background = adult.color;
+        ui.hpFillB.style.background = child.color;
+
+        const sSmall = countItem("potion:small");
+        const sBig = countItem("potion:big");
+        const sDmg = countItem("potion:damage");
+        const buffA = adult.atkBuffT > 0 ? ` | 强 ${Math.ceil(adult.atkBuffT)}s` : "";
+        const buffB = child.atkBuffT > 0 ? ` | 强 ${Math.ceil(child.atkBuffT)}s` : "";
+        ui.hpMetaA.textContent = `HP ${adult.hp}/${adult.maxHp} | 甲 ${adult.armor}/${adult.maxArmor} | 攻 ${adult.atk} | 药 ${sSmall}/${sBig}/${sDmg}${buffA}`;
+        ui.hpMetaB.textContent = `HP ${child.hp}/${child.maxHp} | 甲 ${child.armor}/${child.maxArmor} | 攻 ${child.atk} | 药 ${sSmall}/${sBig}/${sDmg}${buffB}`;
+      };
+
+      const equipLabel = (it) => {
+        if (!it) return "（空）";
+        const atk = it.stats?.atk ?? 0;
+        const hp = it.stats?.hp ?? 0;
+        const armor = it.stats?.armor ?? 0;
+        const sp = it.stats?.speedMul ?? 1;
+        const parts = [];
+        if (atk) parts.push(`+${atk}攻`);
+        if (hp) parts.push(`+${hp}血`);
+        if (armor) parts.push(`+${armor}甲`);
+        if (sp !== 1) parts.push("减速");
+        return parts.length ? `${it.label}（${parts.join("，")}）` : it.label;
+      };
+
+      const potionSlotText = (it) => {
+        if (!it) return "（空）";
+        return `${it.label} ×${it.count}`;
+      };
+
+      const applyEquipmentStats = (p) => {
+        const prevMaxArmor = p.maxArmor ?? 0;
+        let maxHp = p.baseMaxHp;
+        let maxArmor = p.baseMaxArmor;
+        let atk = p.baseAtk;
+        let speedMul = p.baseSpeedMul;
+        for (const k of ["weapon", "head", "body"]) {
+          const it = p.equipment[k];
+          if (!it?.stats) continue;
+          atk += it.stats.atk ?? 0;
+          maxHp += it.stats.hp ?? 0;
+          maxArmor += it.stats.armor ?? 0;
+          if (typeof it.stats.speedMul === "number") speedMul *= it.stats.speedMul;
+        }
+        if ((p.atkBuffT ?? 0) > 0) atk += p.atkBuff ?? 0;
+        p.maxHp = Math.max(1, Math.round(maxHp));
+        p.maxArmor = Math.max(0, Math.round(maxArmor));
+        p.atk = Math.round(atk);
+        p.speedMul = clamp(speedMul, 0.5, 1.25);
+        p.hp = clamp(p.hp, 0, p.maxHp);
+        if (p.maxArmor <= 0) {
+          p.armor = 0;
+        } else if (p.maxArmor > prevMaxArmor) {
+          p.armor = p.maxArmor;
+        } else {
+          p.armor = clamp(p.armor, 0, p.maxArmor);
+        }
+      };
+
+      const usePotion = (p, preferBig) => {
+        if (p.hp >= p.maxHp) {
+          if (!consumeOneFromInventory("potion:damage")) return false;
+          p.atkBuff = 30;
+          p.atkBuffT = 60;
+          if (audio) audio.beep(740, 0.06, 0.02);
+          showToast("伤害药剂：攻击力 +30（60秒）", 650);
+          return true;
+        }
+        const missing = p.maxHp - p.hp;
+        const big = countItem("potion:big") > 0;
+        const small = countItem("potion:small") > 0;
+        if (!big && !small) return false;
+
+        let id = "potion:small";
+        let heal = 20;
+        if (preferBig && big) {
+          id = "potion:big";
+          heal = 50;
+        } else if (missing >= 50 && big) {
+          id = "potion:big";
+          heal = 50;
+        } else if (!small && big) {
+          id = "potion:big";
+          heal = 50;
+        }
+
+        if (!consumeOneFromInventory(id)) return false;
+        p.hp = clamp(p.hp + heal, 0, p.maxHp);
+        if (audio) audio.beep(660, 0.05, 0.02);
+        return true;
+      };
+
+      const applyDamage = (p, amount) => {
+        let left = Math.max(0, Math.floor(amount));
+        if (left <= 0) return;
+        if (p.armor > 0) {
+          const used = Math.min(p.armor, left);
+          p.armor -= used;
+          left -= used;
+        }
+        if (p.armor <= 0 && p.maxArmor > 0) {
+          const brokeBody = (p.equipment.body?.stats?.armor ?? 0) > 0;
+          const brokeHead = (p.equipment.head?.stats?.armor ?? 0) > 0;
+          if (brokeBody) p.equipment.body = null;
+          if (brokeHead) p.equipment.head = null;
+          p.maxArmor = 0;
+          p.armor = 0;
+        }
+        if (left > 0) p.hp = clamp(p.hp - left, 0, p.maxHp);
+      };
+
+      const rollEnemyDrop = () => {
+        const r = Math.random();
+        if (r < 0.5) return "potion:small";
+        if (r < 0.7) return "potion:big";
+        return "potion:damage";
+      };
+
+      const onEnemyKilled = () => {
+        const id = rollEnemyDrop();
+        if (id === "potion:small") addItemToInventory("potion:small", "小药剂", 1, "consumable", null, null, 20);
+        else if (id === "potion:big") addItemToInventory("potion:big", "大药剂", 1, "consumable", null, null, 50);
+        else addItemToInventory("potion:damage", "伤害药剂", 1, "consumable", null, null, 0);
+        showToast("获得药剂。", 420);
+      };
+
+      const startStreetBossPhase2 = (boss, scene) => {
+        if (!boss || boss.kind !== "boss") return;
+        if (boss.phase === 2) return;
+        boss.phase = 2;
+        boss.dead = false;
+        boss.hp = boss.maxHp;
+        boss.mode = "fall";
+        boss.glowT = 0;
+        boss.vx = 0;
+        boss.vy = 0;
+        boss.slash = { time: 0, cooldown: 0.6, animT: 0, hit: false };
+        scene.state.bossDefeated = false;
+        scene.state.portal = null;
+        if (scene.state.arenaActive !== true) {
+          const cx = (adult.x + child.x) / 2;
+          const left = clamp(Math.round(cx - 860), 0, scene.w - 600);
+          const right = clamp(Math.round(cx + 860), 600, scene.w);
+          scene.state.arena = { left, right };
+          scene.state.arenaActive = true;
+        }
+        showToast("尸体坠落，裂缝开始发光。", 650);
+        if (audio) audio.beep(320, 0.08, 0.02);
+      };
+
+      const syncInventoryUI = () => {
+        ui.inventoryWrap.style.display = world.ui.inventoryOpen ? "block" : "none";
+        if (!world.ui.inventoryOpen) return;
+
+        if (!ui._invCells) {
+          ui._invCells = [];
+          for (let i = 0; i < INV_W * INV_H; i++) {
+            const el = document.createElement("div");
+            el.className = "slot";
+            const labelEl = document.createElement("div");
+            labelEl.className = "slotLabel";
+            const countEl = document.createElement("div");
+            countEl.className = "slotCount";
+            el.appendChild(labelEl);
+            el.appendChild(countEl);
+            ui.invSlots.appendChild(el);
+            ui._invCells.push({ el, labelEl, countEl });
+          }
+        }
+
+        const aI = invIndex(world.ui.cursorAdult.x, world.ui.cursorAdult.y);
+        const bI = invIndex(world.ui.cursorChild.x, world.ui.cursorChild.y);
+        const heldA = world.ui.handAdult?.fromIndex ?? -1;
+        const heldB = world.ui.handChild?.fromIndex ?? -1;
+
+        for (let i = 0; i < ui._invCells.length; i++) {
+          const slot = world.inventory.slots[i];
+          const cell = ui._invCells[i];
+          cell.labelEl.textContent = slot ? slot.label.slice(0, 2) : "";
+          cell.countEl.textContent = slot ? String(slot.count) : "";
+          cell.countEl.style.display = slot ? "block" : "none";
+
+          cell.el.classList.toggle("cursorAdult", world.ui.focusAdult === "bag" && i === aI);
+          cell.el.classList.toggle("cursorChild", world.ui.focusChild === "bag" && i === bI);
+          cell.el.classList.toggle("slotHeld", i === heldA || i === heldB);
+        }
+
+        ui.invHandA.textContent = invStackText(world.ui.handAdult?.stack ?? null);
+        ui.invHandB.textContent = invStackText(world.ui.handChild?.stack ?? null);
+
+        ui.charNameA.textContent = `${adult.name}（HP ${adult.hp}/${adult.maxHp}）`;
+        ui.charNameB.textContent = `${child.name}（HP ${child.hp}/${child.maxHp}）`;
+        const wantAdultPortrait = adult.equipment.body?.id === "equip:body:iron" ? "大人图片/大1.png" : "大人图片/大01.png";
+        if (ui.charImgA.dataset.src !== wantAdultPortrait) {
+          ui.charImgA.src = wantAdultPortrait;
+          ui.charImgA.dataset.src = wantAdultPortrait;
+        }
+        const wantChildPortrait = child.equipment.body?.id === "equip:body:iron" ? "小孩图片/小1.png" : "小孩图片/小01.png";
+        if (ui.charImgB.dataset.src !== wantChildPortrait) {
+          ui.charImgB.src = wantChildPortrait;
+          ui.charImgB.dataset.src = wantChildPortrait;
+        }
+
+        const equipA = adult.equipment;
+        const equipB = child.equipment;
+        ui.equipA_weapon_item.textContent = equipLabel(equipA.weapon);
+        ui.equipA_head_item.textContent = equipLabel(equipA.head);
+        ui.equipA_body_item.textContent = equipLabel(equipA.body);
+        ui.equipA_potion_item.textContent = potionSlotText(equipA.potion);
+        ui.equipB_weapon_item.textContent = equipLabel(equipB.weapon);
+        ui.equipB_head_item.textContent = equipLabel(equipB.head);
+        ui.equipB_body_item.textContent = equipLabel(equipB.body);
+        ui.equipB_potion_item.textContent = potionSlotText(equipB.potion);
+
+        const clearEquipCursors = () => {
+          ui.equipA_weapon.classList.remove("cursorAdult", "cursorChild");
+          ui.equipA_head.classList.remove("cursorAdult", "cursorChild");
+          ui.equipA_body.classList.remove("cursorAdult", "cursorChild");
+          ui.equipA_potion.classList.remove("cursorAdult", "cursorChild");
+          ui.equipB_weapon.classList.remove("cursorAdult", "cursorChild");
+          ui.equipB_head.classList.remove("cursorAdult", "cursorChild");
+          ui.equipB_body.classList.remove("cursorAdult", "cursorChild");
+          ui.equipB_potion.classList.remove("cursorAdult", "cursorChild");
+        };
+        clearEquipCursors();
+
+        const slotEl = (who, k) => {
+          if (who === "adult") {
+            if (k === "weapon") return ui.equipA_weapon;
+            if (k === "head") return ui.equipA_head;
+            if (k === "body") return ui.equipA_body;
+            return ui.equipA_potion;
+          }
+          if (k === "weapon") return ui.equipB_weapon;
+          if (k === "head") return ui.equipB_head;
+          if (k === "body") return ui.equipB_body;
+          return ui.equipB_potion;
+        };
+
+        if (world.ui.focusAdult === "equip") {
+          const k = equipKeyFromCursor(world.ui.equipCursorAdult.x, world.ui.equipCursorAdult.y);
+          slotEl("adult", k).classList.add("cursorAdult");
+        }
+        if (world.ui.focusChild === "equip") {
+          const k = equipKeyFromCursor(world.ui.equipCursorChild.x, world.ui.equipCursorChild.y);
+          slotEl("child", k).classList.add("cursorChild");
+        }
+      };
+
+      const world = {
+        sceneIndex: 0,
+        scene: SCENES[0],
+        camera: { x: 0, y: 0, w: canvas.width, h: canvas.height },
+        time: 0,
+        attacks: [],
+        projectiles: [],
+        gameOver: false,
+        gameOverText: "",
+        ui: {
+          inventoryOpen: false,
+          startMenuOpen: true,
+          cursorAdult: { x: 0, y: 0 },
+          cursorChild: { x: 5, y: 5 },
+          focusAdult: "bag",
+          focusChild: "bag",
+          equipCursorAdult: { x: 0, y: 0 },
+          equipCursorChild: { x: 0, y: 0 },
+          handAdult: null,
+          handChild: null,
+        },
+        inventory: { seeded: false, slots: Array.from({ length: INV_W * INV_H }, () => null) },
+        reconcile: { active: false, progress: 0, near: false },
+        chapterEnded: false,
+      };
+
+      const makePlayer = (id, name, color, spawnX, spawnY, mapping) => ({
+        id,
+        name,
+        color,
+        x: spawnX,
+        y: spawnY,
+        w: 22,
+        h: 34,
+        vx: 0,
+        vy: 0,
+        grounded: false,
+        coyote: 0,
+        jumpBuffer: 0,
+        facing: 1,
+        mapping,
+        carry: { shardCount: 0 },
+        mood: 0,
+        baseMaxHp: 100,
+        baseMaxArmor: 0,
+        baseSpeedMul: 1,
+        baseAtk: 0,
+        maxHp: 100,
+        hp: 100,
+        maxArmor: 0,
+        armor: 0,
+        atk: 0,
+        speedMul: 1,
+        attack: { time: 0, cooldown: 0, animT: 0 },
+        dash: { time: 0, cooldown: 0 },
+        ranged: { time: 0, cooldown: 0, animT: 0 },
+        equipment: { weapon: null, head: null, body: null, potion: null },
+      });
+
+      const adult = makePlayer("adult", "成年我", COLORS.adult, 120, 740, {
+        left: "KeyA",
+        right: "KeyD",
+        jump: "KeyW",
+        down: "KeyS",
+        ranged: "KeyQ",
+        pickup: "KeyF",
+        skill1: "KeyG",
+        attack: "KeyJ",
+      });
+
+      const child = makePlayer("child", "小时候的我", COLORS.child, 220, 740, {
+        left: "ArrowLeft",
+        right: "ArrowRight",
+        jump: "ArrowUp",
+        down: "ArrowDown",
+        interact: "Enter",
+        skill1: "ShiftLeft",
+        pickup: "KeyF",
+        attack: "Slash",
+      });
+
+      adult.baseAtk = 0;
+      child.baseAtk = 0;
+      adult.atkBuff = 0;
+      child.atkBuff = 0;
+      adult.atkBuffT = 0;
+      child.atkBuffT = 0;
+
+      const loadImage = (src) => {
+        const img = new Image();
+        img.src = src;
+        return img;
+      };
+
+      const assets = {
+        adultNormal: [1, 2, 3, 4, 5].map((i) => loadImage(`大人图片/大0${i}.png`)),
+        adultArmor: [1, 2, 3, 4, 5, 6].map((i) => loadImage(`大人图片/大${i}.png`)),
+        adultAttack: [1, 2, 3, 4].map((i) => loadImage(`大人图片/攻击${i}.png`)),
+        adultSlash: [1, 2, 3, 4].map((i) => loadImage(`大人图片/剑气${i}.png`)),
+        childNormal: [1, 2, 3, 4, 5].map((i) => loadImage(`小孩图片/小0${i}.png`)),
+        childArmor: [1, 2, 3, 4, 5, 6].map((i) => loadImage(`小孩图片/小${i}.png`)),
+        childAttack: loadImage("小孩图片/攻击.png"),
+        childBullet: loadImage("小孩图片/子弹.png"),
+        bg1: loadImage("地图图片/背景1.jpg"),
+        floor: loadImage("地图图片/地板.jpg"),
+        platform: loadImage("地图图片/平台.jpg"),
+        rock: loadImage("地图图片/石头.png"),
+        monsterSmall: loadImage("怪物/小怪.png"),
+        monsterMedium: loadImage("怪物/中怪.png"),
+        boss: ["B1", "B2", "B3", "B4", "B5", "B6"].map((n) => loadImage(`怪物/${n}.png`)),
+        bossSlash: ["B21", "B22", "B23", "B24", "B25", "B26"].map((n) => loadImage(`怪物/${n}.png`)),
+        bossPhase2: loadImage("怪物/B27.png"),
+        slash: loadImage("特效/剑气.png"),
+        fire: loadImage("特效/火.png"),
+        dog: [1, 2, 3, 4, 5, 6].map((i) => loadImage(`狗图片/狗${i}.png`)),
+        shard: loadImage("特效/记忆碎片.png"),
+      };
+
+      let floorTile = null;
+      let rockTile = null;
+
+      const charSvg = (main, accent) => {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="90" viewBox="0 0 220 90">
+  <rect width="220" height="90" rx="12" fill="rgba(10,14,26,0.0)"/>
+  <g shape-rendering="crispEdges">
+    <rect x="104" y="14" width="12" height="12" fill="${main}"/>
+    <rect x="92" y="26" width="36" height="12" fill="${main}"/>
+    <rect x="86" y="38" width="48" height="12" fill="${main}"/>
+    <rect x="92" y="50" width="36" height="18" fill="${main}"/>
+    <rect x="98" y="68" width="10" height="12" fill="${main}"/>
+    <rect x="112" y="68" width="10" height="12" fill="${main}"/>
+    <rect x="96" y="30" width="6" height="6" fill="rgba(10,14,26,0.75)"/>
+    <rect x="118" y="30" width="6" height="6" fill="rgba(10,14,26,0.75)"/>
+    <rect x="82" y="44" width="6" height="6" fill="${accent}"/>
+    <rect x="132" y="44" width="6" height="6" fill="${accent}"/>
+  </g>
+</svg>`;
+        return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      };
+      ui.charImgA.src = "大人图片/大01.png";
+      ui.charImgA.dataset.src = "大人图片/大01.png";
+      ui.charImgB.src = "小孩图片/小01.png";
+      ui.charImgB.dataset.src = "小孩图片/小01.png";
+
+      const dog = {
+        x: 420,
+        y: 770,
+        w: 26,
+        h: 18,
+        vx: 0,
+        vy: 0,
+        grounded: false,
+        targetBias: 0,
+        facing: 1,
+      };
+
+      const getScene = () => world.scene;
+
+      const resetForScene = (sceneId) => {
+        const idx = SCENES.findIndex((s) => s.id === sceneId);
+        if (idx === -1) return;
+        world.sceneIndex = idx;
+        world.scene = SCENES[idx];
+        world.reconcile.active = false;
+        world.reconcile.progress = 0;
+        world.reconcile.near = false;
+        world.chapterEnded = sceneId === "end";
+        world.gameOver = false;
+        world.gameOverText = "";
+        world.attacks.length = 0;
+        world.projectiles.length = 0;
+        world.scene.state = { ...(world.scene.stateDefault ?? {}) };
+        for (const b of world.scene.boxes) {
+          b.x = b.spawnX;
+          b.y = b.spawnY;
+          b.vx = 0;
+          b.vy = 0;
+          b.grounded = false;
+        }
+        for (const e of world.scene.enemies ?? []) {
+          e.x = e.spawnX;
+          e.y = e.spawnY;
+          e.vx = 0;
+          e.vy = 0;
+          e.grounded = false;
+          e.dead = false;
+          e.hp = e.maxHp;
+          if (e.kind === "boss") {
+            e.attackCd = 0.45;
+            e.facing = 1;
+            e.phase = 1;
+            e.mode = "fly";
+            e.glowT = 0;
+            e.slash = { time: 0, cooldown: 0, animT: 0, hit: false };
+          } else if (e.kind === "medium") {
+            e.phase = 1;
+            e.meleeCd = 0;
+            e.rangedCd = 0.9;
+            e.summonCd = 0.9;
+            e.summoned = false;
+            e.mode = "fly";
+            e.weakCd = 4.8;
+            e.weakT = 0;
+            e.radialCd = 0.8;
+            e.radialStep = 0;
+          } else {
+            e.meleeCd = 0;
+          }
+        }
+
+        const spawn = (id) => {
+          if (id === "school") return { ax: 140, ay: 740, bx: 260, by: 740, dx: 520, dy: 770 };
+          if (id === "playground") return { ax: 140, ay: 740, bx: 260, by: 740, dx: 500, dy: 770 };
+          if (id === "street") return { ax: 140, ay: 740, bx: 260, by: 740, dx: 480, dy: 770 };
+          if (id === "end") return { ax: 120, ay: 740, bx: 220, by: 740, dx: 420, dy: 770 };
+          return { ax: 120, ay: 740, bx: 220, by: 740, dx: 420, dy: 770 };
+        };
+
+        const s = spawn(sceneId);
+        adult.x = s.ax;
+        adult.y = s.ay;
+        adult.vx = 0;
+        adult.vy = 0;
+        child.x = s.bx;
+        child.y = s.by;
+        child.vx = 0;
+        child.vy = 0;
+        dog.x = s.dx;
+        dog.y = s.dy;
+        dog.vx = 0;
+        dog.vy = 0;
+
+        if (sceneId === "school" && world.inventory.seeded !== true) {
+          addItemToInventory("equip:weapon:iron", "铁剑", 1, "equip", "weapon", { atk: 10 });
+          addItemToInventory("equip:weapon:bow", "弓箭", 1, "equip", "weapon", { atk: 8 });
+          addItemToInventory("equip:head:helmet", "头盔", 2, "equip", "head", { armor: 5 });
+          addItemToInventory("equip:body:iron", "铁盔甲", 2, "equip", "body", { armor: 20, speedMul: 0.85 });
+          addItemToInventory("potion:small", "小药剂", 5, "consumable", null, null, 20);
+          addItemToInventory("potion:big", "大药剂", 2, "consumable", null, null, 50);
+          world.inventory.seeded = true;
+        }
+
+        const levelTitle =
+          world.scene.id === "school"
+            ? "第一关：回声的走廊"
+            : world.scene.id === "playground"
+              ? "第二关：旋转的光"
+              : world.scene.id === "street"
+                ? "第三关：裂缝的风"
+                : "结束";
+        ui.sceneTitle.textContent = `${levelTitle} · ${world.scene.name}`;
+        updateObjectiveText();
+      };
+
+      const updateObjectiveText = () => {
+        const scene = getScene();
+        const collected = scene.shards.filter((s) => s.collected).length;
+        const required = scene.requiredShards ?? 0;
+        let extra = "";
+        if (scene.id === "school") extra = " | 踏板开门：人或箱子都能压住粉色踏板";
+        if (scene.id === "playground") extra = " | 收集齐后两人一起靠近出口按 Q/Enter/空格";
+        if (scene.id === "street") extra = " | 危险：尖石会优先消耗护甲（护甲为0盔甲会损坏）";
+        ui.objective.textContent = `收集记忆碎片：${collected}/${required}${extra}`;
+      };
+
+      const shouldPassThrough = (player) => input.down(player.mapping.down) && player.vy > 10;
+
+      const moveAndCollide = (body, dt, scene, passThroughPredicate) => {
+        const solids = [...scene.platforms];
+        const pass = [...scene.passThroughPlatforms];
+        const considerPass = (platform) => !passThroughPredicate || passThroughPredicate(platform);
+
+        body.grounded = false;
+        body.x += body.vx * dt;
+        {
+          const box = { x: body.x, y: body.y, w: body.w, h: body.h };
+          for (const p of solids) {
+            if (!rectsOverlap(box, p)) continue;
+            if (body.vx > 0) body.x = p.x - body.w;
+            if (body.vx < 0) body.x = p.x + p.w;
+            body.vx = 0;
+            box.x = body.x;
+          }
+        }
+
+        body.y += body.vy * dt;
+        {
+          const box = { x: body.x, y: body.y, w: body.w, h: body.h };
+          for (const p of solids) {
+            if (!rectsOverlap(box, p)) continue;
+            if (body.vy > 0) {
+              body.y = p.y - body.h;
+              body.vy = 0;
+              body.grounded = true;
+              box.y = body.y;
+            } else if (body.vy < 0) {
+              body.y = p.y + p.h;
+              body.vy = 0;
+              box.y = body.y;
+            }
+          }
+          for (const p of pass) {
+            if (!rectsOverlap(box, p)) continue;
+            if (body.vy > 0 && box.y + box.h - body.vy * dt <= p.y + 2 && considerPass(p)) {
+              body.y = p.y - body.h;
+              body.vy = 0;
+              body.grounded = true;
+              box.y = body.y;
+            }
+          }
+        }
+
+        body.x = clamp(body.x, 0, scene.w - body.w);
+        body.y = clamp(body.y, 0, scene.h - body.h);
+      };
+
+      const updatePlayer = (player, dt) => {
+        if (dialogueState.active || world.chapterEnded || world.gameOver || world.ui.inventoryOpen) {
+          player.vx *= 0.86;
+          player.vy += 1600 * dt;
+          moveAndCollide(player, dt, getScene(), () => true);
+          return;
+        }
+
+        const scene = getScene();
+        const baseAcc = player.id === "adult" ? 1900 : 2100;
+        const baseMaxSpeed = player.id === "adult" ? 280 : 310;
+        const acc = baseAcc * player.speedMul;
+        const maxSpeed = baseMaxSpeed * player.speedMul;
+        const friction = player.grounded ? 0.82 : 0.94;
+
+        let dir = 0;
+        if (input.down(player.mapping.left)) dir -= 1;
+        if (input.down(player.mapping.right)) dir += 1;
+        if (dir !== 0) player.facing = dir;
+
+        player.attack.cooldown = Math.max(0, player.attack.cooldown - dt);
+        if (player.attack.time > 0) player.attack.animT += dt;
+        player.attack.time = Math.max(0, player.attack.time - dt);
+        if (player.attack.time <= 0) player.attack.animT = 0;
+
+        const shootChildArrow = (silentNoWeapon) => {
+          if ((player.atk ?? 0) <= 0) {
+            if (!silentNoWeapon) showToast("没有武器。", 420);
+            return false;
+          }
+          const dir2 = player.facing >= 0 ? 1 : -1;
+          const sx = player.x + player.w / 2 + dir2 * 16;
+          const sy = player.y + 14;
+          const spd = 960;
+          let vx = dir2 * spd;
+          let vy = 0;
+          let target = null;
+          let bestD = Infinity;
+          for (const e of scene.enemies ?? []) {
+            if (e.dead === true) continue;
+            const dx = e.x + e.w / 2 - sx;
+            const dy = e.y + e.h / 2 - sy;
+            const d = dx * dx + dy * dy;
+            if (d < bestD) {
+              bestD = d;
+              target = e;
+            }
+          }
+          if (target) {
+            const dx = target.x + target.w / 2 - sx;
+            const dy = target.y + target.h / 2 - sy;
+            const len = Math.max(1, Math.hypot(dx, dy));
+            vx = (dx / len) * spd;
+            vy = (dy / len) * spd;
+          }
+          world.projectiles.push({
+            owner: "child",
+            x: sx,
+            y: sy,
+            vx,
+            vy,
+            r: 8,
+            life: 1.35,
+            damage: Math.max(1, Math.round((player.atk ?? 0) * 0.8)),
+            hit: {},
+            sprite: "arrow",
+            targetId: target?.id ?? null,
+          });
+          player.attack.time = 0.22;
+          player.attack.cooldown = 0.48;
+          player.attack.animT = 0;
+          if (audio) audio.beep(640, 0.03, 0.02);
+          return true;
+        };
+
+        if (input.pressed(player.mapping.attack) && player.attack.cooldown <= 0) {
+          if (player.id === "child") {
+            if (!shootChildArrow(false)) player.attack.cooldown = 0.22;
+          } else if ((player.atk ?? 0) <= 0) {
+            showToast("没有武器。", 420);
+            player.attack.cooldown = 0.22;
+          } else {
+            player.attack.time = 0.38;
+            player.attack.cooldown = 0.32;
+            player.attack.animT = 0;
+            const ax = player.facing >= 0 ? player.x + player.w + 2 : player.x - 28;
+            const ay = player.y + 10;
+            const hitbox = { x: ax, y: ay, w: 26, h: 16 };
+            world.attacks.push({
+              owner: player.id,
+              dir: player.facing >= 0 ? 1 : -1,
+              damage: player.atk,
+              life: 0.12,
+              hitbox,
+              hit: {},
+            });
+            if (audio) audio.beep(520, 0.03, 0.02);
+          }
+        }
+
+        if (player.id === "adult") {
+          player.ranged.cooldown = Math.max(0, player.ranged.cooldown - dt);
+          if (player.ranged.time > 0) player.ranged.animT += dt;
+          player.ranged.time = Math.max(0, player.ranged.time - dt);
+          if (player.ranged.time <= 0) player.ranged.animT = 0;
+          if (input.pressed(player.mapping.ranged) && player.ranged.cooldown <= 0) {
+            if ((player.atk ?? 0) <= 0) {
+              showToast("没有武器。", 420);
+              player.ranged.cooldown = 0.35;
+            } else {
+              const scene = getScene();
+              let target = null;
+              let bestD = Infinity;
+              for (const e of scene.enemies ?? []) {
+                if (e.dead === true) continue;
+                const dx = e.x + e.w / 2 - (player.x + player.w / 2);
+                const dy = e.y + e.h / 2 - (player.y + player.h / 2);
+                const d = dx * dx + dy * dy;
+                if (d < bestD) {
+                  bestD = d;
+                  target = e;
+                }
+              }
+              const sx = player.x + player.w / 2;
+              const sy = player.y + 16;
+              const spd = 860;
+              let vx = player.facing >= 0 ? spd : -spd;
+              let vy = 0;
+              if (target) {
+                const dx = target.x + target.w / 2 - sx;
+                const dy = target.y + target.h / 2 - sy;
+                const len = Math.max(1, Math.hypot(dx, dy));
+                vx = (dx / len) * spd;
+                vy = (dy / len) * spd;
+              }
+              world.projectiles.push({
+                owner: "adult",
+                x: sx,
+                y: sy,
+                vx,
+                vy,
+                r: 20,
+                life: 1.25,
+                damage: Math.max(1, Math.round((player.atk ?? 0) * 0.9)),
+                hit: {},
+                sprite: "slash",
+                targetId: target?.id ?? null,
+              });
+              player.ranged.time = 0.38;
+              player.ranged.animT = 0;
+              player.ranged.cooldown = 0.85;
+              if (audio) audio.beep(520, 0.06, 0.02);
+            }
+          }
+        }
+
+        player.dash.cooldown = Math.max(0, player.dash.cooldown - dt);
+        if (input.pressed(player.mapping.skill1) && player.dash.cooldown <= 0) {
+          player.dash.time = 0.14;
+          player.dash.cooldown = 1.05;
+          if (audio) audio.beep(880, 0.04, 0.02);
+        }
+
+        if (player.dash.time > 0) {
+          player.dash.time = Math.max(0, player.dash.time - dt);
+          player.vx = player.facing * 720;
+          player.vy = Math.min(player.vy, 260);
+        } else {
+          player.vx += dir * acc * dt;
+          player.vx = clamp(player.vx, -maxSpeed, maxSpeed);
+          if (dir === 0) player.vx *= friction;
+        }
+
+        const jumpPressed = input.down(player.mapping.jump);
+        if (jumpPressed) player.jumpBuffer = Math.max(player.jumpBuffer, 0.12);
+        else player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+
+        if (player.grounded) player.coyote = 0.1;
+        else player.coyote = Math.max(0, player.coyote - dt);
+
+        if (player.jumpBuffer > 0 && player.coyote > 0) {
+          player.vy = -520;
+          player.jumpBuffer = 0;
+          player.coyote = 0;
+          if (audio) audio.beep(740, 0.04, 0.02);
+        }
+
+        const wantPass = shouldPassThrough(player);
+        player.vy += 1600 * dt;
+        if (player.vy > 900) player.vy = 900;
+
+        moveAndCollide(
+          player,
+          dt,
+          scene,
+          () => {
+            if (!wantPass) return true;
+            return false;
+          }
+        );
+      };
+
+      const updateAttacks = (dt) => {
+        if (dialogueState.active || world.chapterEnded || world.gameOver || world.ui.inventoryOpen) return;
+        const scene = getScene();
+        for (const a of world.attacks) {
+          a.life -= dt;
+          if (a.life <= 0) continue;
+          for (const b of scene.boxes) {
+            if (a.hit[b.id] === true) continue;
+            const bBox = { x: b.x, y: b.y, w: b.w, h: b.h };
+            if (!rectsOverlap(a.hitbox, bBox)) continue;
+            a.hit[b.id] = true;
+            b.vx += a.dir * 420;
+            b.vy = Math.min(b.vy, -80);
+            if (audio) audio.beep(340, 0.03, 0.02);
+          }
+          for (const e of scene.enemies ?? []) {
+            if (e.dead === true) continue;
+            if (a.hit[e.id] === true) continue;
+            const eBox = { x: e.x, y: e.y, w: e.w, h: e.h };
+            if (!rectsOverlap(a.hitbox, eBox)) continue;
+            a.hit[e.id] = true;
+            if (scene.id === "street" && e.kind === "boss" && e.phase === 2 && e.mode !== "fight") {
+              if (audio) audio.beep(320, 0.02, 0.01);
+              continue;
+            }
+            e.hp = Math.max(0, Math.round(e.hp - a.damage));
+            e.vx += a.dir * 220;
+            e.vy = Math.min(e.vy, -140);
+            if (e.hp <= 0) {
+              if (scene.id === "street" && e.kind === "boss" && e.phase === 1) {
+                startStreetBossPhase2(e, scene);
+                if (audio) audio.beep(220, 0.06, 0.03);
+              } else {
+                e.dead = true;
+                if (scene.id === "playground" && e.kind === "medium") scene.state.bossDefeated = true;
+                if (scene.id === "street" && e.kind === "boss" && e.phase === 2) scene.state.bossDefeated = true;
+                onEnemyKilled();
+                if (audio) audio.beep(180, 0.06, 0.03);
+              }
+            } else {
+              if (audio) audio.beep(260, 0.03, 0.02);
+            }
+          }
+        }
+        world.attacks = world.attacks.filter((a) => a.life > 0);
+      };
+
+      const spawnSmallEnemy = (scene, x, y, spawnTag) => {
+        scene.enemies.push(
+          buildEnemy(scene.id, { kind: "small", x, y, variant: "purple", spawnTag: spawnTag ?? null, maxHp: 45 }, scene.enemies.length)
+        );
+      };
+
+      const updateEnemies = (dt) => {
+        if (dialogueState.active || world.chapterEnded || world.gameOver || world.ui.inventoryOpen) return;
+        const scene = getScene();
+        if (!scene.enemies || !scene.enemies.length) return;
+
+        if (scene.id === "playground" && scene.state?.bossSpawned !== true) {
+          const aliveInitial = scene.enemies.some((e) => e.dead !== true && e.kind === "small" && e.spawnTag === "initial");
+          if (!aliveInitial) {
+            scene.state.bossSpawned = true;
+            scene.enemies.push(
+              buildEnemy(
+                scene.id,
+                { kind: "medium", x: 1480, y: 210, variant: "purple", spawnTag: "boss", maxHp: 220 },
+                scene.enemies.length
+              )
+            );
+            showToast("新的怪物出现了。", 650);
+          }
+        }
+        if (scene.id === "playground" && scene.state?.bossSpawned === true && scene.state?.bossDefeated !== true && scene.state?.arenaActive !== true) {
+          const left = 980;
+          const right = 2060;
+          const inArena = (p) => {
+            const cx = p.x + p.w / 2;
+            return cx >= left && cx <= right;
+          };
+          if (inArena(adult) || inArena(child)) {
+            scene.state.arenaActive = true;
+            showToast("战斗开始。", 650);
+          }
+        }
+
+        const players = [adult, child];
+        const pickTarget = (ex) => {
+          let best = adult;
+          let bestD = Math.abs((adult.x + adult.w / 2) - (ex.x + ex.w / 2));
+          const d2 = Math.abs((child.x + child.w / 2) - (ex.x + ex.w / 2));
+          if (d2 < bestD) best = child;
+          return best;
+        };
+
+        for (const e of scene.enemies) {
+          if (e.dead === true) continue;
+          e.meleeCd = Math.max(0, (e.meleeCd ?? 0) - dt);
+
+          if (scene.id === "street" && e.kind === "boss") {
+            const target = pickTarget(e);
+            const ex = e.x + e.w / 2;
+            const tx = target.x + target.w / 2;
+            e.facing = Math.sign(tx - ex) || e.facing || 1;
+
+            if (e.phase !== 2) e.phase = 1;
+
+            if (e.phase === 1) {
+              e.attackCd = Math.max(0, (e.attackCd ?? 0) - dt);
+              const offX = -(target.facing || 1) * 360;
+              const offY = -260;
+              let desiredX = target.x + target.w / 2 + offX - e.w / 2;
+              const desiredY = target.y + target.h / 2 + offY - e.h / 2;
+              const distX = (e.x + e.w / 2) - (target.x + target.w / 2);
+              if (Math.abs(distX) < 280) desiredX += Math.sign(distX || offX) * 220;
+
+              desiredX = clamp(desiredX, 20, scene.w - e.w - 20);
+              const dy = clamp(desiredY, 80, 320);
+
+              const ax = (desiredX - e.x) * 8.5;
+              const ay = (dy - e.y) * 8.5;
+              e.vx = clamp((e.vx ?? 0) + ax * dt, -620, 620);
+              e.vy = clamp((e.vy ?? 0) + ay * dt, -620, 620);
+              e.vx *= 0.975;
+              e.vy *= 0.975;
+              e.x = clamp(e.x + e.vx * dt, 0, scene.w - e.w);
+              e.y = clamp(e.y + e.vy * dt, 40, 360);
+
+              if (e.attackCd <= 0) {
+                const sx = e.x + e.w / 2;
+                const sy = e.y + e.h * 0.62;
+                const px = target.x + target.w / 2;
+                const py = target.y + target.h / 2;
+                const dx = px - sx;
+                const dy2 = py - sy;
+                const len = Math.max(1, Math.hypot(dx, dy2));
+                const spd = 820;
+                world.projectiles.push({
+                  owner: "enemy",
+                  x: sx,
+                  y: sy,
+                  vx: (dx / len) * spd,
+                  vy: (dy2 / len) * spd,
+                  r: 6,
+                  life: 3.2,
+                  damage: 14,
+                  sprite: "fire",
+                });
+                e.attackCd = 0.55;
+                if (audio) audio.beep(360, 0.05, 0.02);
+              }
+            } else {
+              if (e.mode !== "fall" && e.mode !== "transform" && e.mode !== "fight") e.mode = "fall";
+              if (!e.slash) e.slash = { time: 0, cooldown: 0.9, animT: 0, hit: false };
+              e.slash.cooldown = Math.max(0, (e.slash.cooldown ?? 0) - dt);
+              e.slash.time = Math.max(0, (e.slash.time ?? 0) - dt);
+              if (e.slash.time > 0) e.slash.animT = (e.slash.animT ?? 0) + dt;
+              else e.slash.animT = 0;
+
+              if (e.mode === "fall") {
+                e.vx *= 0.9;
+                e.vy += 1600 * dt;
+                if (e.vy > 900) e.vy = 900;
+                moveAndCollide(e, dt, scene, () => true);
+                if (e.grounded) {
+                  e.vx = 0;
+                  e.vy = 0;
+                  e.mode = "transform";
+                  e.glowT = 1.2;
+                  if (audio) audio.beep(260, 0.06, 0.02);
+                }
+              } else if (e.mode === "transform") {
+                e.glowT = Math.max(0, (e.glowT ?? 0) - dt);
+                e.vx = 0;
+                e.vy = 0;
+                if (e.glowT <= 0) {
+                  e.mode = "fight";
+                  e.slash.cooldown = 0.25;
+                  showToast("怪物重生。", 650);
+                }
+              } else {
+                const arena = scene.state?.arena;
+                const left = arena?.left ?? Math.max(0, (adult.x + child.x) / 2 - 860);
+                const right = arena?.right ?? ((adult.x + child.x) / 2 + 860);
+
+                const dist = tx - ex;
+                const abs = Math.abs(dist);
+                const speed = 360;
+                if (e.slash.time > 0) {
+                  e.vx = 0;
+                } else if (abs > 170) {
+                  e.vx += Math.sign(dist) * 1600 * dt;
+                  e.vx = clamp(e.vx, -speed, speed);
+                } else {
+                  e.vx *= e.grounded ? 0.78 : 0.92;
+                }
+
+                e.vy += 1600 * dt;
+                if (e.vy > 900) e.vy = 900;
+                moveAndCollide(e, dt, scene, () => true);
+                e.x = clamp(e.x, left + 10, right - e.w - 10);
+
+                if (e.slash.time <= 0 && e.slash.cooldown <= 0 && abs < 260) {
+                  e.slash.time = 0.55;
+                  e.slash.animT = 0;
+                  e.slash.hit = false;
+                  e.slash.cooldown = 1.75;
+                  if (audio) audio.beep(220, 0.05, 0.02);
+                }
+
+                if (e.slash.time > 0 && e.slash.hit !== true) {
+                  const t0 = 0.55 - e.slash.time;
+                  if (t0 >= 0.12) {
+                    const hx = e.facing >= 0 ? e.x + e.w - 10 : e.x - 90;
+                    const hit = { x: hx, y: e.y + 52, w: 90, h: 70 };
+                    const aBox = { x: adult.x, y: adult.y, w: adult.w, h: adult.h };
+                    const bBox = { x: child.x, y: child.y, w: child.w, h: child.h };
+                    const hitA = rectsOverlap(hit, aBox);
+                    const hitB = rectsOverlap(hit, bBox);
+                    if (hitA || hitB) {
+                      const center = hit.x + hit.w / 2;
+                      const da = Math.abs(center - (adult.x + adult.w / 2));
+                      const db = Math.abs(center - (child.x + child.w / 2));
+                      if (hitA && (!hitB || da <= db)) applyDamage(adult, 18);
+                      else if (hitB) applyDamage(child, 18);
+                      e.slash.hit = true;
+                      if (audio) audio.beep(140, 0.04, 0.03);
+                    }
+                  }
+                }
+              }
+            }
+            continue;
+          }
+
+          if (scene.id === "playground" && e.kind === "medium") {
+            if (scene.state?.arenaActive !== true) {
+              e.vx *= 0.9;
+              e.vy *= 0.9;
+              continue;
+            }
+
+            e.rangedCd = Math.max(0, (e.rangedCd ?? 0) - dt);
+            e.summonCd = Math.max(0, (e.summonCd ?? 0) - dt);
+            e.radialCd = Math.max(0, (e.radialCd ?? 0) - dt);
+            e.weakCd = Math.max(0, (e.weakCd ?? 0) - dt);
+
+            if (e.phase === 1 && e.hp <= e.maxHp * 0.5) {
+              e.phase = 2;
+              e.hp = Math.max(e.hp, Math.round(e.maxHp * 0.8));
+              e.rangedCd = 0;
+              e.summonCd = 0;
+              e.radialCd = 0;
+              e.weakCd = Math.max(e.weakCd, 1.2);
+              showToast("中怪进入第二阶段。", 650);
+            }
+
+            const target = pickTarget(e);
+            const ex = e.x + e.w / 2;
+            const tx = target.x + target.w / 2;
+            const dir = Math.sign(tx - ex) || 1;
+            const left = 980;
+            const right = 2060;
+            const groundY = 820 - e.h;
+
+            if (e.mode !== "fly" && e.mode !== "landing" && e.mode !== "weak") e.mode = "fly";
+            if (e.mode === "fly" && e.weakCd <= 0) {
+              e.mode = "landing";
+              e.vx = 0;
+              e.vy = 80;
+              e.weakT = 2.6;
+              if (audio) audio.beep(240, 0.05, 0.02);
+            }
+
+            if (e.mode === "landing") {
+              e.vx *= 0.92;
+              e.vy += 1600 * dt;
+              if (e.vy > 900) e.vy = 900;
+              moveAndCollide(e, dt, scene, () => true);
+              if (e.grounded || e.y >= groundY - 2) {
+                e.y = Math.min(e.y, groundY);
+                e.vx = 0;
+                e.vy = 0;
+                e.grounded = true;
+                e.mode = "weak";
+                showToast("中怪虚弱。", 420);
+              }
+            } else if (e.mode === "weak") {
+              e.weakT = Math.max(0, (e.weakT ?? 0) - dt);
+              e.vx = 0;
+              e.vy = 0;
+              e.grounded = true;
+              e.y = groundY;
+              if (e.weakT <= 0) {
+                e.mode = "fly";
+                e.weakCd = 4.8;
+                e.vy = -220;
+              }
+            } else {
+              const speed = e.phase === 2 ? 220 : 140;
+              e.vx += dir * 1200 * dt;
+              e.vx = clamp(e.vx, -speed, speed);
+
+              const hoverY = e.phase === 2 ? 660 : 240;
+              const dy = hoverY - e.y;
+              e.vy += dy * 3.4 * dt;
+              e.vy += Math.sin(world.time * 2.1) * 18 * dt;
+              e.vy *= 0.985;
+
+              e.x += e.vx * dt;
+              e.y += e.vy * dt;
+              e.x = clamp(e.x, left + 20, right - e.w - 20);
+              e.y = clamp(e.y, 120, 740);
+              e.grounded = false;
+            }
+
+            const eBox = { x: e.x, y: e.y, w: e.w, h: e.h };
+            const aBox = { x: adult.x, y: adult.y, w: adult.w, h: adult.h };
+            const bBox = { x: child.x, y: child.y, w: child.w, h: child.h };
+
+            if (e.mode !== "weak" && e.mode !== "landing" && e.phase === 2) {
+              if (e.meleeCd <= 0) {
+                if (rectsOverlap(eBox, aBox)) {
+                  applyDamage(adult, 18);
+                  e.meleeCd = 0.9;
+                  if (audio) audio.beep(140, 0.04, 0.03);
+                } else if (rectsOverlap(eBox, bBox)) {
+                  applyDamage(child, 18);
+                  e.meleeCd = 0.9;
+                  if (audio) audio.beep(140, 0.04, 0.03);
+                }
+              }
+            } else if (e.mode !== "weak" && e.mode !== "landing") {
+              if (e.summoned !== true && e.summonCd <= 0) {
+                const y = 790;
+                spawnSmallEnemy(scene, e.x - 120, y, "summoned");
+                spawnSmallEnemy(scene, e.x + 10, y, "summoned");
+                spawnSmallEnemy(scene, e.x + 140, y, "summoned");
+                e.summoned = true;
+                e.summonCd = 999;
+                if (audio) audio.beep(520, 0.06, 0.02);
+              }
+              if (e.radialCd <= 0) {
+                const sx = e.x + e.w / 2;
+                const sy = e.y + e.h / 2;
+                const count = 10;
+                const base = (e.radialStep ?? 0) * (Math.PI / 10);
+                e.radialStep = (e.radialStep ?? 0) + 1;
+                const spd = 280;
+                for (let i = 0; i < count; i++) {
+                  const a = base + (i * Math.PI * 2) / count;
+                  world.projectiles.push({
+                    owner: "enemy",
+                    x: sx,
+                    y: sy,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd,
+                    r: 5,
+                    life: 3.2,
+                    damage: 10,
+                  });
+                }
+                e.radialCd = 1.45;
+                if (audio) audio.beep(420, 0.06, 0.02);
+              }
+            }
+            continue;
+          }
+
+          const target = pickTarget(e);
+          const ex = e.x + e.w / 2;
+          const tx = target.x + target.w / 2;
+          const dir = Math.sign(tx - ex) || 1;
+          const speed = 150;
+          e.vx += dir * 1400 * dt;
+          e.vx = clamp(e.vx, -speed, speed);
+          if (Math.abs(tx - ex) < 18) e.vx *= e.grounded ? 0.78 : 0.92;
+
+          e.vy += 1600 * dt;
+          if (e.vy > 900) e.vy = 900;
+          moveAndCollide(e, dt, scene, () => true);
+
+          const eBox = { x: e.x, y: e.y, w: e.w, h: e.h };
+          for (const p of players) {
+            const pBox = { x: p.x, y: p.y, w: p.w, h: p.h };
+            if (!rectsOverlap(eBox, pBox)) continue;
+            if (e.meleeCd > 0) continue;
+            const dmg = 8;
+            applyDamage(p, dmg);
+            e.meleeCd = 0.75;
+            if (audio) audio.beep(140, 0.04, 0.03);
+          }
+        }
+      };
+
+      const updateProjectiles = (dt) => {
+        if (dialogueState.active || world.chapterEnded || world.gameOver || world.ui.inventoryOpen) return;
+        const scene = getScene();
+        if (!world.projectiles.length) return;
+        for (const pr of world.projectiles) {
+          pr.life -= dt;
+          if (pr.life <= 0) continue;
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          if ((pr.owner === "adult" && pr.sprite === "slash") || (pr.owner === "child" && pr.sprite === "arrow")) {
+            const targetId = pr.targetId;
+            if (targetId) {
+              const e = (scene.enemies ?? []).find((x) => x.id === targetId && x.dead !== true);
+              if (e) {
+                const sx = pr.x;
+                const sy = pr.y;
+                const tx = e.x + e.w / 2;
+                const ty = e.y + e.h / 2;
+                const dx = tx - sx;
+                const dy = ty - sy;
+                const len = Math.max(1, Math.hypot(dx, dy));
+                const spd = Math.max(1, Math.hypot(pr.vx, pr.vy));
+                const wantVx = (dx / len) * spd;
+                const wantVy = (dy / len) * spd;
+                const strength = pr.sprite === "arrow" ? 3 : 6;
+                pr.vx = pr.vx + (wantVx - pr.vx) * (1 - Math.pow(0.001, dt * strength));
+                pr.vy = pr.vy + (wantVy - pr.vy) * (1 - Math.pow(0.001, dt * strength));
+              }
+            }
+          }
+
+          const hitBox = { x: pr.x - pr.r, y: pr.y - pr.r, w: pr.r * 2, h: pr.r * 2 };
+          if (pr.owner === "enemy") {
+            const aBox = { x: adult.x, y: adult.y, w: adult.w, h: adult.h };
+            const bBox = { x: child.x, y: child.y, w: child.w, h: child.h };
+            if (rectsOverlap(hitBox, aBox)) {
+              applyDamage(adult, pr.damage);
+              pr.life = 0;
+              continue;
+            }
+            if (rectsOverlap(hitBox, bBox)) {
+              applyDamage(child, pr.damage);
+              pr.life = 0;
+              continue;
+            }
+          } else {
+            for (const e of scene.enemies ?? []) {
+              if (e.dead === true) continue;
+              if (pr.hit?.[e.id] === true) continue;
+              const eBox = { x: e.x, y: e.y, w: e.w, h: e.h };
+              if (!rectsOverlap(hitBox, eBox)) continue;
+              if (!pr.hit) pr.hit = {};
+              pr.hit[e.id] = true;
+              if (scene.id === "street" && e.kind === "boss" && e.phase === 2 && e.mode !== "fight") {
+                if (audio) audio.beep(320, 0.02, 0.01);
+                pr.life = 0;
+                break;
+              }
+              e.hp = Math.max(0, Math.round(e.hp - pr.damage));
+              e.vx += Math.sign(pr.vx) * 180;
+              e.vy = Math.min(e.vy, -120);
+              if (e.hp <= 0) {
+                if (scene.id === "street" && e.kind === "boss" && e.phase === 1) {
+                  startStreetBossPhase2(e, scene);
+                  if (audio) audio.beep(220, 0.06, 0.03);
+                } else {
+                  e.dead = true;
+                  if (scene.id === "playground" && e.kind === "medium") scene.state.bossDefeated = true;
+                  if (scene.id === "street" && e.kind === "boss" && e.phase === 2) scene.state.bossDefeated = true;
+                  onEnemyKilled();
+                  if (audio) audio.beep(180, 0.06, 0.03);
+                }
+              } else {
+                if (audio) audio.beep(260, 0.03, 0.02);
+              }
+              pr.life = 0;
+              break;
+            }
+          }
+
+          if (pr.x < -100 || pr.x > scene.w + 100 || pr.y < -100 || pr.y > scene.h + 100) pr.life = 0;
+        }
+        world.projectiles = world.projectiles.filter((p) => p.life > 0);
+      };
+
+      const updateDog = (dt) => {
+        if (dialogueState.active || world.chapterEnded || world.gameOver || world.ui.inventoryOpen) {
+          dog.vx *= 0.84;
+          dog.vy += 1600 * dt;
+          moveAndCollide(dog, dt, getScene(), () => true);
+          return;
+        }
+        const scene = getScene();
+        const aDist = Math.abs((adult.x + adult.w / 2) - (dog.x + dog.w / 2));
+        const bDist = Math.abs((child.x + child.w / 2) - (dog.x + dog.w / 2));
+        const target = aDist + dog.targetBias < bDist ? adult : child;
+
+        const tx = target.x + target.w / 2 + (target.facing >= 0 ? -42 : 42);
+        const dx = tx - (dog.x + dog.w / 2);
+        const dir = Math.sign(dx);
+        const want = Math.abs(dx) > 14 ? dir : 0;
+        if (want !== 0) dog.facing = want;
+
+        const speed = 240;
+        dog.vx += want * 1600 * dt;
+        dog.vx = clamp(dog.vx, -speed, speed);
+        if (want === 0) dog.vx *= dog.grounded ? 0.78 : 0.92;
+
+        dog.vy += 1600 * dt;
+        if (dog.vy > 900) dog.vy = 900;
+
+        moveAndCollide(
+          dog,
+          dt,
+          scene,
+          () => true
+        );
+      };
+
+      const resolvePlayerVsBoxes = (player, dt) => {
+        const scene = getScene();
+        for (const b of scene.boxes) {
+          const pBox = { x: player.x, y: player.y, w: player.w, h: player.h };
+          const bBox = { x: b.x, y: b.y, w: b.w, h: b.h };
+          if (!rectsOverlap(pBox, bBox)) continue;
+
+          const dx1 = player.x + player.w - b.x;
+          const dx2 = b.x + b.w - player.x;
+          const dy1 = player.y + player.h - b.y;
+          const dy2 = b.y + b.h - player.y;
+          const penX = Math.min(dx1, dx2);
+          const penY = Math.min(dy1, dy2);
+
+          if (penX < penY) {
+            if (dx1 < dx2) player.x -= dx1;
+            else player.x += dx2;
+            const push = clamp(player.vx, -420, 420);
+            b.vx += push * 0.8;
+            player.vx *= 0.2;
+          } else {
+            if (dy1 < dy2) {
+              player.y -= dy1;
+              if (player.vy > 0) player.vy = 0;
+              player.grounded = true;
+            } else {
+              player.y += dy2;
+              if (player.vy < 0) player.vy = 0;
+            }
+          }
+
+          player.x = clamp(player.x, 0, scene.w - player.w);
+          player.y = clamp(player.y, 0, scene.h - player.h);
+        }
+      };
+
+      const resolveBoxVsBox = (a, b) => {
+        const aBox = { x: a.x, y: a.y, w: a.w, h: a.h };
+        const bBox = { x: b.x, y: b.y, w: b.w, h: b.h };
+        if (!rectsOverlap(aBox, bBox)) return;
+
+        const dx1 = a.x + a.w - b.x;
+        const dx2 = b.x + b.w - a.x;
+        const dy1 = a.y + a.h - b.y;
+        const dy2 = b.y + b.h - a.y;
+        const penX = Math.min(dx1, dx2);
+        const penY = Math.min(dy1, dy2);
+
+        if (penX < penY) {
+          const shift = penX / 2;
+          if (dx1 < dx2) {
+            a.x -= shift;
+            b.x += shift;
+          } else {
+            a.x += shift;
+            b.x -= shift;
+          }
+          const tmp = a.vx;
+          a.vx = b.vx * 0.6;
+          b.vx = tmp * 0.6;
+        } else {
+          const shift = penY / 2;
+          if (dy1 < dy2) {
+            a.y -= shift;
+            b.y += shift;
+          } else {
+            a.y += shift;
+            b.y -= shift;
+          }
+          a.vy *= 0.2;
+          b.vy *= 0.2;
+        }
+      };
+
+      const updateBoxes = (dt) => {
+        if (dialogueState.active || world.chapterEnded || world.gameOver || world.ui.inventoryOpen) return;
+        const scene = getScene();
+        if (!scene.boxes.length) return;
+        for (const b of scene.boxes) {
+          b.vx *= b.grounded ? 0.82 : 0.94;
+          b.vy += 1600 * dt;
+          if (b.vy > 900) b.vy = 900;
+          moveAndCollide(b, dt, scene, () => true);
+        }
+        for (let i = 0; i < scene.boxes.length; i++) {
+          for (let j = i + 1; j < scene.boxes.length; j++) {
+            resolveBoxVsBox(scene.boxes[i], scene.boxes[j]);
+          }
+        }
+      };
+
+      const updateShards = () => {
+        const scene = getScene();
+        const pA = { x: adult.x, y: adult.y, w: adult.w, h: adult.h };
+        const pB = { x: child.x, y: child.y, w: child.w, h: child.h };
+        let anyNearby = false;
+        for (const s of scene.shards) {
+          if (s.collected) continue;
+          const box = { x: s.x - s.r, y: s.y - s.r, w: s.r * 2, h: s.r * 2 };
+          if (rectsOverlap(pA, box) || rectsOverlap(pB, box)) {
+            anyNearby = true;
+            break;
+          }
+        }
+        ui.pickupHint.style.display = anyNearby ? "block" : "none";
+        const wantsPickup = input.pressed(adult.mapping.pickup) || input.pressed(child.mapping.pickup);
+        if (!wantsPickup) return;
+        for (const s of scene.shards) {
+          if (s.collected) continue;
+          const box = { x: s.x - s.r, y: s.y - s.r, w: s.r * 2, h: s.r * 2 };
+          if (rectsOverlap(pA, box) || rectsOverlap(pB, box)) {
+            s.collected = true;
+            if (audio) audio.beep(980, 0.05, 0.025);
+            updateObjectiveText();
+          }
+        }
+      };
+
+      const updateTriggers = () => {
+        return;
+      };
+
+      const updateHazards = (dt) => {
+        const scene = getScene();
+        if (!scene.hazards || !scene.hazards.length) return;
+        const a = { x: adult.x, y: adult.y, w: adult.w, h: adult.h };
+        const b = { x: child.x, y: child.y, w: child.w, h: child.h };
+        for (const hz of scene.hazards) {
+          const box = { x: hz.x, y: hz.y, w: hz.w, h: hz.h };
+          const dps = hz.dps ?? 0;
+          if (dps <= 0) continue;
+          if (rectsOverlap(a, box)) {
+            adult.damageCarry = (adult.damageCarry ?? 0) + dps * dt;
+            const whole = Math.floor(adult.damageCarry);
+            if (whole > 0) {
+              applyDamage(adult, whole);
+              adult.damageCarry -= whole;
+            }
+          }
+          if (rectsOverlap(b, box)) {
+            child.damageCarry = (child.damageCarry ?? 0) + dps * dt;
+            const whole = Math.floor(child.damageCarry);
+            if (whole > 0) {
+              applyDamage(child, whole);
+              child.damageCarry -= whole;
+            }
+          }
+        }
+      };
+
+      const updateGateAndExits = (dt) => {
+        const scene = getScene();
+        if (scene.id === "street") {
+          if (scene.state?.bossDefeated === true && !scene.state.portal) {
+            const px = (adult.x + child.x) / 2;
+            const x = clamp(Math.round(px + 520), 220, scene.w - 220);
+            scene.state.portal = { x, y: 690, w: 140, h: 140, to: "end" };
+            showToast("通关传送门出现了。", 650);
+          }
+
+          const portal = scene.state?.portal;
+          if (portal) {
+            const zone = { x: portal.x, y: portal.y, w: portal.w, h: portal.h };
+            const a = { x: adult.x, y: adult.y, w: adult.w, h: adult.h };
+            const b = { x: child.x, y: child.y, w: child.w, h: child.h };
+            const inside = rectsOverlap(a, zone) && rectsOverlap(b, zone);
+            if (inside) {
+              const wants = input.pressed(child.mapping.interact) || input.pressed("Space");
+              if (wants) {
+                if (audio) audio.beep(440, 0.08, 0.03);
+                resetForScene(portal.to);
+              } else {
+                showToast("两人一起进入传送门按 Enter/空格 通关", 500);
+              }
+            }
+          }
+          return;
+        }
+
+        if (!scene.gate) return;
+
+        const collected = scene.shards.filter((s) => s.collected).length;
+        const canOpenByShards = collected >= (scene.requiredShards ?? 0);
+
+        let extraOpen = true;
+        if (scene.id === "school") {
+          extraOpen = scene.switches.every((s) => s.pressed);
+        }
+
+        if (scene.id === "playground") {
+          extraOpen = scene.state?.bossSpawned !== true || scene.state?.bossDefeated === true;
+        }
+
+        scene.gate.open = canOpenByShards && extraOpen;
+
+        const boxesOnAllSwitches = (() => {
+          if (scene.id !== "school") return false;
+          if (!scene.switches.length) return false;
+          if (scene.boxes.length < scene.switches.length) return false;
+          for (const sw of scene.switches) {
+            const swBox = { x: sw.x, y: sw.y - 4, w: sw.w, h: sw.h + 8 };
+            const hit = scene.boxes.some((b) => rectsOverlap({ x: b.x, y: b.y, w: b.w, h: b.h }, swBox));
+            if (!hit) return false;
+          }
+          return true;
+        })();
+
+        const airWallActive = scene.gate.open !== true && !boxesOnAllSwitches;
+        const gateBox = scene.gate.open
+          ? { x: scene.gate.x, y: scene.gate.y, w: scene.gate.w, h: scene.gate.h }
+          : airWallActive
+            ? { x: scene.gate.x, y: 0, w: scene.gate.w, h: scene.h }
+            : null;
+
+        if (airWallActive && gateBox) {
+          const a = { x: adult.x, y: adult.y, w: adult.w, h: adult.h };
+          const b = { x: child.x, y: child.y, w: child.w, h: child.h };
+          if (rectsOverlap(a, gateBox)) {
+            adult.x = scene.gate.x - adult.w - 1;
+            adult.vx = 0;
+          }
+          if (rectsOverlap(b, gateBox)) {
+            child.x = scene.gate.x - child.w - 1;
+            child.vx = 0;
+          }
+        }
+
+        for (const ex of scene.exits) {
+          if (!scene.gate.open) continue;
+          const zone = { x: ex.x, y: ex.y, w: ex.w, h: ex.h };
+          const a = { x: adult.x, y: adult.y, w: adult.w, h: adult.h };
+          const b = { x: child.x, y: child.y, w: child.w, h: child.h };
+          const inside = rectsOverlap(a, zone) && rectsOverlap(b, zone);
+          if (!inside) continue;
+
+          const wants =
+            input.pressed(child.mapping.interact) ||
+            input.pressed("Space");
+
+          if (wants) {
+            if (audio) audio.beep(440, 0.08, 0.03);
+            resetForScene(ex.to);
+          } else {
+            showToast(`两人一起靠近并按 Enter/空格 进入：${scene.gate.label}`, 500);
+          }
+        }
+      };
+
+      const updateSwitches = () => {
+        const scene = getScene();
+        if (!scene.switches.length) return;
+        const aBox = { x: adult.x, y: adult.y, w: adult.w, h: adult.h };
+        const bBox = { x: child.x, y: child.y, w: child.w, h: child.h };
+        for (const sw of scene.switches) {
+          const box = { x: sw.x, y: sw.y - 4, w: sw.w, h: sw.h + 8 };
+          const onA = rectsOverlap(aBox, box);
+          const onB = rectsOverlap(bBox, box);
+          const onAnyCrate = scene.boxes.some((b) => rectsOverlap({ x: b.x, y: b.y, w: b.w, h: b.h }, box));
+          if (sw.role === "adult") sw.pressed = onA || onAnyCrate;
+          if (sw.role === "child") sw.pressed = onB || onAnyCrate;
+        }
+      };
+
+      const updateReconcile = () => {
+        return;
+      };
+
+      const updateCamera = (dt) => {
+        const scene = getScene();
+        world.camera.w = canvas.width / ZOOM;
+        world.camera.h = canvas.height / ZOOM;
+
+        if (scene.id === "playground" && scene.state?.arenaActive === true && scene.state?.bossDefeated !== true) {
+          const fixedCx = 1500;
+          const fixedCy = 520;
+          world.camera.x = clamp(fixedCx - world.camera.w / 2, 0, scene.w - world.camera.w);
+          world.camera.y = clamp(fixedCy - world.camera.h / 2, 0, scene.h - world.camera.h);
+          return;
+        }
+
+        const cx = (adult.x + child.x) / 2 + 120;
+        const cy = (adult.y + child.y) / 2 - 60;
+
+        const targetX = clamp(cx - world.camera.w / 2, 0, scene.w - world.camera.w);
+        const targetY = clamp(cy - world.camera.h / 2, 0, scene.h - world.camera.h);
+
+        world.camera.x = world.camera.x + (targetX - world.camera.x) * (1 - Math.pow(0.001, dt));
+        world.camera.y = world.camera.y + (targetY - world.camera.y) * (1 - Math.pow(0.001, dt));
+      };
+
+      const updateObjectiveToasts = () => {
+        const scene = getScene();
+        if (scene.id === "school") {
+          const on = scene.switches.filter((s) => s.pressed).length;
+          if (on === 2) showToast("踏板同时按下：门闩松动了。", 350);
+          else if (on === 1) showToast("还差一个踏板被压住（可以推箱子）。", 350);
+        }
+        return;
+      };
+
+      const renderBackground = (scene) => {
+        if (assets.bg1 && assets.bg1.complete && assets.bg1.naturalWidth > 0) {
+          const iw = assets.bg1.naturalWidth;
+          const ih = assets.bg1.naturalHeight;
+          const cw = canvas.width;
+          const ch = canvas.height;
+          const scale = Math.max(cw / iw, ch / ih);
+          const dw = iw * scale;
+          const dh = ih * scale;
+          const dx = (cw - dw) / 2;
+          const dy = (ch - dh) / 2;
+          ctx.drawImage(assets.bg1, dx, dy, dw, dh);
+          return;
+        }
+        if (scene.background?.type === "gradient") {
+          const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+          g.addColorStop(0, scene.background.a);
+          g.addColorStop(1, scene.background.b);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const glow = scene.background.glow ?? "#ffffff";
+          const x = canvas.width * 0.72;
+          const y = canvas.height * 0.24;
+          const r = canvas.height * 0.36;
+          const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
+          rg.addColorStop(0, `${glow}55`);
+          rg.addColorStop(0.55, `${glow}12`);
+          rg.addColorStop(1, `${glow}00`);
+          ctx.fillStyle = rg;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        } else {
+          ctx.fillStyle = "#0b1020";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+      };
+
+      const drawRect = (x, y, w, h, fill, stroke) => {
+        ctx.fillStyle = fill;
+        ctx.fillRect(x, y, w, h);
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+        }
+      };
+
+      const renderScene = () => {
+        const scene = getScene();
+        renderBackground(scene);
+
+        const cam = world.camera;
+        ctx.save();
+        ctx.scale(ZOOM, ZOOM);
+        ctx.translate(-cam.x, -cam.y);
+
+        if (!floorTile && assets.floor && assets.floor.complete && assets.floor.naturalWidth > 0) {
+          const targetH = 64;
+          const scale = targetH / assets.floor.naturalHeight;
+          floorTile = {
+            img: assets.floor,
+            w: assets.floor.naturalWidth * scale,
+            h: assets.floor.naturalHeight * scale,
+          };
+        }
+        if (!rockTile && assets.rock && assets.rock.complete && assets.rock.naturalWidth > 0) {
+          const targetH = 28;
+          const scale = targetH / assets.rock.naturalHeight;
+          rockTile = {
+            img: assets.rock,
+            w: assets.rock.naturalWidth * scale,
+            h: assets.rock.naturalHeight * scale,
+          };
+        }
+        const platformReady = assets.platform && assets.platform.complete && assets.platform.naturalWidth > 0;
+
+        for (const p of scene.platforms) {
+          const isGround = p.y >= scene.h - 120 && p.h >= 60;
+          if (floorTile && isGround) {
+            const iw = floorTile.w;
+            const ih = Math.min(floorTile.h, p.h);
+            const margin = 240;
+            const startX = Math.max(p.x, cam.x - margin);
+            const endX = Math.min(p.x + p.w, cam.x + cam.w + margin);
+            const offset = ((startX % iw) + iw) % iw;
+            let x = startX - offset;
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            for (; x < endX; x += iw) {
+              ctx.drawImage(floorTile.img, x, p.y, iw, ih);
+            }
+            if (rockTile && p.h > ih) {
+              const rw = rockTile.w;
+              const rh = rockTile.h;
+              const y0 = p.y + ih;
+              const ox = ((startX % rw) + rw) % rw;
+              for (let yy = y0; yy < p.y + p.h; yy += rh) {
+                for (let xx = startX - ox; xx < endX; xx += rw) {
+                  const dw = Math.min(rw, p.x + p.w - xx);
+                  const dh = Math.min(rh, p.y + p.h - yy);
+                  if (dw <= 0 || dh <= 0) continue;
+                  ctx.drawImage(rockTile.img, xx, yy, rw, rh);
+                }
+              }
+            } else {
+              ctx.fillStyle = COLORS.platform;
+              ctx.fillRect(p.x, p.y + ih, p.w, Math.max(0, p.h - ih));
+            }
+            ctx.restore();
+          } else if (platformReady) {
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(assets.platform, p.x - 0.5, p.y - 0.5, p.w + 1, p.h + 1);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = COLORS.platform;
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.fillStyle = COLORS.platformTop;
+            ctx.fillRect(p.x, p.y, p.w, 4);
+          }
+        }
+        for (const p of scene.passThroughPlatforms) {
+          if (platformReady) {
+            ctx.save();
+            ctx.globalAlpha = 0.55;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(assets.platform, p.x - 0.5, p.y - 0.5, p.w + 1, p.h + 1);
+            ctx.restore();
+          } else {
+            drawRect(p.x, p.y, p.w, p.h, "rgba(135,170,255,0.12)", "rgba(185,205,255,0.18)");
+          }
+        }
+
+        const airWallActive =
+          scene.gate &&
+          scene.gate.open !== true &&
+          !(scene.id === "school" &&
+            scene.switches.length &&
+            scene.switches.every((sw) => {
+              const swBox = { x: sw.x, y: sw.y - 4, w: sw.w, h: sw.h + 8 };
+              return scene.boxes.some((b) => rectsOverlap({ x: b.x, y: b.y, w: b.w, h: b.h }, swBox));
+            }));
+
+        if (airWallActive) {
+          ctx.fillStyle = "rgba(0,0,0,0.42)";
+          ctx.fillRect(scene.gate.x, 0, scene.gate.w, scene.h);
+          ctx.fillStyle = "rgba(0,0,0,0.62)";
+          ctx.fillRect(scene.gate.x + scene.gate.w - 2, 0, 2, scene.h);
+        }
+
+        if (scene.id === "playground" && scene.state?.arenaActive === true && scene.state?.bossDefeated !== true) {
+          const left = 980;
+          const right = 2060;
+          const rockReady = assets.rock && assets.rock.complete && assets.rock.naturalWidth > 0;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.fillStyle = "rgba(0,0,0,0.55)";
+          ctx.fillRect(left - 16, 0, 16, scene.h);
+          ctx.fillRect(right, 0, 16, scene.h);
+          if (rockReady) {
+            const h = 30;
+            const w = (assets.rock.naturalWidth / assets.rock.naturalHeight) * h;
+            for (let y = 0; y < scene.h; y += h) {
+              ctx.drawImage(assets.rock, left - 16, y, w, h);
+              ctx.drawImage(assets.rock, right, y, w, h);
+            }
+          }
+          ctx.restore();
+        }
+
+        if (scene.id === "street" && scene.state?.arenaActive === true && scene.state?.bossDefeated !== true) {
+          const arena = scene.state?.arena;
+          const left = arena?.left ?? 0;
+          const right = arena?.right ?? scene.w;
+          const rockReady = assets.rock && assets.rock.complete && assets.rock.naturalWidth > 0;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.fillStyle = "rgba(0,0,0,0.55)";
+          ctx.fillRect(left - 16, 0, 16, scene.h);
+          ctx.fillRect(right, 0, 16, scene.h);
+          if (rockReady) {
+            const h = 30;
+            const w = (assets.rock.naturalWidth / assets.rock.naturalHeight) * h;
+            for (let y = 0; y < scene.h; y += h) {
+              ctx.drawImage(assets.rock, left - 16, y, w, h);
+              ctx.drawImage(assets.rock, right, y, w, h);
+            }
+          }
+          ctx.restore();
+        }
+
+        if (scene.id === "street" && scene.state?.portal) {
+          const p = scene.state.portal;
+          drawRect(p.x, p.y, p.w, p.h, "rgba(155,110,255,0.18)", "rgba(230,235,255,0.22)");
+          ctx.fillStyle = "rgba(230,235,255,0.9)";
+          ctx.font = "14px ui-sans-serif, system-ui";
+          ctx.fillText("通关", p.x + 44, p.y + 78);
+        }
+
+        if (scene.hazards && scene.hazards.length) {
+          const rockReady = assets.rock && assets.rock.complete && assets.rock.naturalWidth > 0;
+          for (const hz of scene.hazards) {
+            if (rockReady) {
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              const h = 26;
+              const w = (assets.rock.naturalWidth / assets.rock.naturalHeight) * h;
+              for (let x = hz.x; x < hz.x + hz.w; x += w) {
+                ctx.drawImage(assets.rock, x, hz.y - 10, w, h);
+              }
+              ctx.restore();
+            } else {
+              ctx.fillStyle = "rgba(255,90,139,0.18)";
+              ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
+            }
+          }
+        }
+
+        for (const b of scene.boxes) {
+          ctx.fillStyle = "rgba(205,182,255,0.18)";
+          ctx.fillRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12);
+          drawRect(b.x, b.y, b.w, b.h, COLORS.box, "rgba(0,0,0,0.18)");
+          ctx.fillStyle = "rgba(20,26,44,0.55)";
+          ctx.fillRect(b.x + 10, b.y + 10, 6, 6);
+          ctx.fillRect(b.x + b.w - 16, b.y + 10, 6, 6);
+        }
+
+        for (const s of scene.shards) {
+          if (s.collected) continue;
+          const pulse = 0.6 + 0.4 * Math.sin(world.time * 5 + s.x * 0.01);
+          if (assets.shard && assets.shard.complete && assets.shard.naturalWidth > 0) {
+            const size = (s.r * 2 + 10) * (0.95 + 0.08 * pulse);
+            const ang = world.time * 0.8 + s.x * 0.002;
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            ctx.rotate(ang);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(assets.shard, -size / 2, -size / 2, size, size);
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r + 2 * pulse, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(169,184,255,0.12)";
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fillStyle = COLORS.shard;
+            ctx.fill();
+          }
+        }
+
+        if (scene.switches.length) {
+          for (const sw of scene.switches) {
+            const c = sw.pressed ? "rgba(255,180,207,0.75)" : "rgba(255,180,207,0.25)";
+            drawRect(sw.x, sw.y, sw.w, sw.h, c, "rgba(255,220,235,0.25)");
+          }
+        }
+
+        const drawPlayer = (p) => {
+          const adultScale = 1.18;
+          const childScale = 1.12;
+
+          const moving = Math.abs(p.vx) > 18 || Math.abs(p.vy) > 60 || p.dash.time > 0;
+          const getLoadedFrame = (frames, frameIndex) => {
+            const safeIndex = ((frameIndex % frames.length) + frames.length) % frames.length;
+            for (let i = 0; i < frames.length; i++) {
+              const j = (safeIndex - i + frames.length) % frames.length;
+              const img = frames[j];
+              if (img && img.complete && img.naturalWidth > 0) return img;
+            }
+            return null;
+          };
+
+          if (p.id === "adult") {
+            const isAttacking = p.attack.time > 0;
+            const isSlashing = p.ranged.time > 0;
+            const frames = isSlashing
+              ? assets.adultSlash
+              : isAttacking
+                ? assets.adultAttack
+                : adult.equipment.body?.id === "equip:body:iron"
+                  ? assets.adultArmor
+                  : assets.adultNormal;
+            const fps = isSlashing ? 12 : isAttacking ? 10 : frames.length === 6 ? 10 : 8;
+            const idx = isSlashing
+              ? Math.floor(p.ranged.animT * fps) % frames.length
+              : isAttacking
+                ? Math.floor(p.attack.animT * fps) % frames.length
+                : moving
+                  ? Math.floor(world.time * fps) % frames.length
+                  : 0;
+            const img = getLoadedFrame(frames, idx);
+            const sw = 64 * adultScale;
+            const sh = 64 * adultScale;
+            const cx = p.x + p.w / 2;
+            const sy = p.y + p.h - sh + 8;
+
+            ctx.save();
+            if (p.facing < 0) {
+              ctx.translate(cx, 0);
+              ctx.scale(-1, 1);
+              ctx.translate(-cx, 0);
+            }
+            if (img) ctx.drawImage(img, cx - sw / 2, sy, sw, sh);
+            ctx.restore();
+          } else {
+            const isAttacking = p.attack.time > 0;
+            const img = isAttacking
+              ? assets.childAttack && assets.childAttack.complete && assets.childAttack.naturalWidth > 0
+                ? assets.childAttack
+                : getLoadedFrame(assets.childNormal, 0)
+              : getLoadedFrame(child.equipment.body?.id === "equip:body:iron" ? assets.childArmor : assets.childNormal, moving ? Math.floor(world.time * 8) : 0);
+            const sw = 64 * childScale;
+            const sh = 64 * childScale;
+            const cx = p.x + p.w / 2;
+            const sy = p.y + p.h - sh + 8;
+
+            ctx.save();
+            if (p.facing < 0) {
+              ctx.translate(cx, 0);
+              ctx.scale(-1, 1);
+              ctx.translate(-cx, 0);
+            }
+            if (img) ctx.drawImage(img, cx - sw / 2, sy, sw, sh);
+            ctx.restore();
+          }
+
+        };
+
+        const drawDog = () => {
+          const frames = Array.isArray(assets.dog) ? assets.dog : [];
+          const ready = frames.some((img) => img && img.complete && img.naturalWidth > 0);
+          const moving = Math.abs(dog.vx) > 18 || Math.abs(dog.vy) > 60;
+          let img = null;
+          if (ready) {
+            const fps = 10;
+            const idx = moving ? Math.floor(world.time * fps) % frames.length : 0;
+            for (let i = 0; i < frames.length; i++) {
+              const j = (idx - i + frames.length) % frames.length;
+              const it = frames[j];
+              if (it && it.complete && it.naturalWidth > 0) {
+                img = it;
+                break;
+              }
+            }
+          }
+          if (img) {
+            const cx = dog.x + dog.w / 2;
+            const scale = 0.675;
+            const sw = 64 * scale;
+            const sh = 64 * scale;
+            const sy = dog.y + dog.h - sh + 12;
+            ctx.save();
+            if (dog.facing < 0) {
+              ctx.translate(cx, 0);
+              ctx.scale(-1, 1);
+              ctx.translate(-cx, 0);
+            }
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(img, cx - sw / 2, sy, sw, sh);
+            ctx.restore();
+          } else {
+            drawRect(dog.x, dog.y, dog.w, dog.h, COLORS.dog, "rgba(0,0,0,0.16)");
+          }
+        };
+
+        const drawEnemies = () => {
+          const scene = getScene();
+          if (!scene.enemies || !scene.enemies.length) return;
+          const smallReady = assets.monsterSmall && assets.monsterSmall.complete && assets.monsterSmall.naturalWidth > 0;
+          const mediumReady = assets.monsterMedium && assets.monsterMedium.complete && assets.monsterMedium.naturalWidth > 0;
+          const bossFrames = Array.isArray(assets.boss)
+            ? assets.boss.filter((img) => img && img.complete && img.naturalWidth > 0)
+            : [];
+          const bossSlashFrames = Array.isArray(assets.bossSlash)
+            ? assets.bossSlash.filter((img) => img && img.complete && img.naturalWidth > 0)
+            : [];
+          const boss2Ready = assets.bossPhase2 && assets.bossPhase2.complete && assets.bossPhase2.naturalWidth > 0;
+          for (const e of scene.enemies) {
+            if (e.dead === true) continue;
+            if (e.kind === "boss" && (bossFrames.length || boss2Ready || bossSlashFrames.length)) {
+              const isSlash = e.phase === 2 && (e.slash?.time ?? 0) > 0 && bossSlashFrames.length > 0;
+              const img = isSlash
+                ? bossSlashFrames[Math.floor((e.slash?.animT ?? 0) * 12) % bossSlashFrames.length]
+                : e.phase === 2 && e.mode === "fight" && boss2Ready
+                  ? assets.bossPhase2
+                  : bossFrames.length
+                    ? bossFrames[Math.floor(world.time * 14) % bossFrames.length]
+                    : null;
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              const fx = e.facing < 0 ? 1 : -1;
+              ctx.translate(e.x + (fx < 0 ? e.w : 0), e.y);
+              ctx.scale(fx, 1);
+              if (img) ctx.drawImage(img, 0, 0, e.w, e.h);
+              if (e.phase === 2 && e.mode === "transform" && (e.glowT ?? 0) > 0) {
+                const g = 0.25 + 0.2 * Math.sin(world.time * 10);
+                ctx.globalCompositeOperation = "lighter";
+                ctx.globalAlpha = clamp(g, 0, 0.5);
+                ctx.fillStyle = "rgba(255,200,255,1)";
+                ctx.fillRect(-10, -10, e.w + 20, e.h + 20);
+              }
+              ctx.restore();
+            } else if (e.kind === "small" && smallReady) {
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(assets.monsterSmall, e.x, e.y, e.w, e.h);
+              ctx.restore();
+            } else if (e.kind === "medium" && mediumReady) {
+              ctx.save();
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(assets.monsterMedium, e.x, e.y, e.w, e.h);
+              ctx.restore();
+            } else {
+              const col = e.kind === "medium" ? (e.phase === 2 ? "rgba(190,90,255,0.95)" : "rgba(155,110,255,0.92)") : "rgba(170,120,255,0.9)";
+              drawRect(e.x, e.y, e.w, e.h, col, "rgba(0,0,0,0.18)");
+            }
+            if (e.kind === "medium") {
+              const hpW = e.w;
+              const hpH = 4;
+              const ratio = e.maxHp > 0 ? clamp(e.hp / e.maxHp, 0, 1) : 0;
+              ctx.fillStyle = "rgba(10,14,26,0.7)";
+              ctx.fillRect(e.x, e.y - 8, hpW, hpH);
+              ctx.fillStyle = "rgba(255,155,215,0.9)";
+              ctx.fillRect(e.x, e.y - 8, hpW * ratio, hpH);
+            }
+          }
+        };
+
+        const drawProjectiles = () => {
+          if (!world.projectiles.length) return;
+          for (const pr of world.projectiles) {
+            if (pr.owner === "adult" && pr.sprite === "slash" && assets.slash && assets.slash.complete && assets.slash.naturalWidth > 0) {
+              const w = pr.r * 3.4;
+              const h = pr.r * 1.5;
+              const ang = Math.atan2(pr.vy, pr.vx);
+              ctx.save();
+              ctx.translate(pr.x, pr.y);
+              ctx.rotate(ang);
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(assets.slash, -w / 2, -h / 2, w, h);
+              ctx.restore();
+            } else if (pr.owner === "enemy" && pr.sprite === "fire" && assets.fire && assets.fire.complete && assets.fire.naturalWidth > 0) {
+              const ang = Math.atan2(pr.vy, pr.vx);
+              const w = pr.r * 3.6;
+              const h = pr.r * 3.6;
+              ctx.save();
+              ctx.translate(pr.x, pr.y);
+              ctx.rotate(ang);
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(assets.fire, -w / 2, -h / 2, w, h);
+              ctx.restore();
+            } else if (pr.owner === "child" && pr.sprite === "arrow" && assets.childBullet && assets.childBullet.complete && assets.childBullet.naturalWidth > 0) {
+              const ang = Math.atan2(pr.vy, pr.vx);
+              const w = pr.r * 3.2;
+              const h = pr.r * 1.6;
+              ctx.save();
+              ctx.translate(pr.x, pr.y);
+              ctx.rotate(ang);
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(assets.childBullet, -w / 2, -h / 2, w, h);
+              ctx.restore();
+            } else {
+              const t = clamp(pr.life / 2.6, 0, 1);
+              ctx.beginPath();
+              ctx.arc(pr.x, pr.y, pr.r + 2, 0, Math.PI * 2);
+              const glow = pr.owner === "enemy" ? `rgba(255, 155, 215, ${0.16 * t})` : `rgba(160, 220, 255, ${0.16 * t})`;
+              ctx.fillStyle = glow;
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
+              const core = pr.owner === "enemy" ? `rgba(255, 155, 215, ${0.85 * t})` : `rgba(160, 220, 255, ${0.9 * t})`;
+              ctx.fillStyle = core;
+              ctx.fill();
+            }
+          }
+        };
+
+        drawDog();
+        drawEnemies();
+        drawProjectiles();
+        drawPlayer(adult);
+        drawPlayer(child);
+
+        if (scene.id === "playground") {
+          const boss = scene.enemies?.find((e) => e.dead !== true && e.kind === "medium");
+          if (boss) {
+            const x = cam.x + cam.w / 2 - 320;
+            const y = cam.y + 46;
+            const w = 640;
+            const h = 16;
+            const ratio = boss.maxHp > 0 ? clamp(boss.hp / boss.maxHp, 0, 1) : 0;
+            ctx.fillStyle = "rgba(0,0,0,0.55)";
+            ctx.fillRect(x, y, w, h);
+            ctx.fillStyle = "rgba(255,155,215,0.88)";
+            ctx.fillRect(x, y, w * ratio, h);
+            ctx.strokeStyle = "rgba(230,235,255,0.18)";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+            ctx.fillStyle = "rgba(230,235,255,0.86)";
+            ctx.font = "14px ui-sans-serif, system-ui";
+            ctx.fillText("中怪", x, y - 10);
+          }
+        }
+        if (scene.id === "street") {
+          const boss = scene.enemies?.find((e) => e.dead !== true && e.kind === "boss");
+          if (boss) {
+            const w = 560;
+            const x = cam.x + cam.w / 2 - w / 2;
+            const y = cam.y + 18;
+            const h = 16;
+            const ratio = boss.maxHp > 0 ? clamp(boss.hp / boss.maxHp, 0, 1) : 0;
+            ctx.fillStyle = "rgba(0,0,0,0.55)";
+            ctx.fillRect(x, y, w, h);
+            ctx.fillStyle = "rgba(255,155,215,0.88)";
+            ctx.fillRect(x, y, w * ratio, h);
+            ctx.strokeStyle = "rgba(230,235,255,0.18)";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+            ctx.fillStyle = "rgba(230,235,255,0.86)";
+            ctx.font = "14px ui-sans-serif, system-ui";
+            ctx.fillText("BOSS", x, y - 10);
+          }
+        }
+
+        if (world.gameOver) {
+          ctx.fillStyle = "rgba(0,0,0,1)";
+          ctx.fillRect(cam.x, cam.y, cam.w, cam.h);
+          ctx.fillStyle = "rgba(230,235,255,0.98)";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = "32px ui-sans-serif, system-ui";
+          ctx.fillText(world.gameOverText || "通关失败：迷失", cam.x + cam.w / 2, cam.y + cam.h / 2 - 10);
+          ctx.font = "15px ui-sans-serif, system-ui";
+          ctx.fillStyle = "rgba(230,235,255,0.82)";
+          ctx.fillText("按空格重新开始", cam.x + cam.w / 2, cam.y + cam.h / 2 + 26);
+          ctx.textAlign = "start";
+          ctx.textBaseline = "alphabetic";
+        }
+
+        if (world.chapterEnded) {
+          ctx.fillStyle = "rgba(0,0,0,0.5)";
+          ctx.fillRect(cam.x, cam.y, cam.w, cam.h);
+          ctx.fillStyle = "rgba(230,235,255,0.95)";
+          ctx.font = "28px ui-sans-serif, system-ui";
+          ctx.fillText("章节结束", cam.x + 60, cam.y + 160);
+          ctx.font = "15px ui-sans-serif, system-ui";
+          ctx.fillStyle = "rgba(230,235,255,0.8)";
+          ctx.fillText("你们收集了旧日的气味与声音，也把裂缝带到了更明亮的地方。", cam.x + 60, cam.y + 198);
+          ctx.fillText("按空格返回开头（可重玩）", cam.x + 60, cam.y + 230);
+        }
+
+        ctx.restore();
+      };
+
+      const handleGlobalInputs = () => {
+        if (world.ui.startMenuOpen) {
+          if (input.pressed("Space") || input.pressed("Enter")) startGame();
+          return;
+        }
+        if (ui.introVideoWrap.style.display === "flex") {
+          if (input.pressed("Space") || input.pressed("Enter") || input.pressed("Escape")) finishIntro();
+          return;
+        }
+        if (input.pressed("F5")) {
+          world.ui.inventoryOpen = false;
+          ui.inventoryWrap.style.display = "none";
+          skipLevel();
+          return;
+        }
+        if (input.pressed("Tab") && !world.chapterEnded && !world.gameOver) {
+          world.ui.inventoryOpen = !world.ui.inventoryOpen;
+          syncInventoryUI();
+          if (audio) audio.beep(world.ui.inventoryOpen ? 520 : 440, 0.05, 0.02);
+        }
+        if (dialogueState.active && !world.ui.inventoryOpen && input.pressed("Space")) advanceDialogue();
+        if ((world.chapterEnded || world.gameOver) && input.pressed("Space")) {
+          world.ui.inventoryOpen = false;
+          ui.inventoryWrap.style.display = "none";
+          world.ui.cursorAdult.x = 0;
+          world.ui.cursorAdult.y = 0;
+          world.ui.cursorChild.x = INV_W - 1;
+          world.ui.cursorChild.y = INV_H - 1;
+          world.ui.focusAdult = "bag";
+          world.ui.focusChild = "bag";
+          world.ui.equipCursorAdult.x = 0;
+          world.ui.equipCursorAdult.y = 0;
+          world.ui.equipCursorChild.x = 0;
+          world.ui.equipCursorChild.y = 0;
+          world.ui.handAdult = null;
+          world.ui.handChild = null;
+          for (let i = 0; i < world.inventory.slots.length; i++) world.inventory.slots[i] = null;
+          world.inventory.seeded = false;
+          for (const s of SCENES) {
+            for (const shard of s.shards) shard.collected = false;
+            for (const t of s.triggers) t.fired = false;
+            if (s.gate) s.gate.open = false;
+            for (const sw of s.switches) sw.pressed = false;
+            for (const b of s.boxes) {
+              b.x = b.spawnX;
+              b.y = b.spawnY;
+              b.vx = 0;
+              b.vy = 0;
+              b.grounded = false;
+            }
+          }
+          resetForScene("school");
+          adult.equipment = { weapon: null, head: null, body: null, potion: null };
+          child.equipment = { weapon: null, head: null, body: null, potion: null };
+          adult.hp = adult.baseMaxHp;
+          child.hp = child.baseMaxHp;
+          adult.maxArmor = 0;
+          child.maxArmor = 0;
+          adult.armor = 0;
+          child.armor = 0;
+          adult.attack = { time: 0, cooldown: 0, animT: 0 };
+          child.attack = { time: 0, cooldown: 0, animT: 0 };
+          adult.dash = { time: 0, cooldown: 0 };
+          child.dash = { time: 0, cooldown: 0 };
+          adult.ranged = { time: 0, cooldown: 0, animT: 0 };
+          child.ranged = { time: 0, cooldown: 0, animT: 0 };
+          adult.damageCarry = 0;
+          child.damageCarry = 0;
+        }
+      };
+
+      const resize = () => {
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const w = Math.floor(window.innerWidth * dpr);
+        const h = Math.floor(window.innerHeight * dpr);
+        canvas.width = w;
+        canvas.height = h;
+      };
+
+      window.addEventListener("resize", resize);
+      resize();
+      resetForScene("school");
+      ui.topbar.style.display = "none";
+      ui.startMenu.style.display = "flex";
+      ui.startBtn.addEventListener("click", startGame);
+      ui.startHelpBtn.addEventListener("click", () => {
+        ui.startHelp.style.display = ui.startHelp.style.display === "block" ? "none" : "block";
+      });
+      ui.introVideo.addEventListener("ended", finishIntro);
+      ui.introVideoWrap.addEventListener("click", finishIntro);
+
+      const tick = (t) => {
+        const dt = clamp((t - world.timeMs) / 1000, 0, 1 / 20);
+        world.timeMs = t;
+        world.time += dt;
+
+        handleGlobalInputs();
+
+        if (ui.introVideoWrap.style.display === "flex") {
+          pressed.clear();
+          requestAnimationFrame(tick);
+          return;
+        }
+
+        if (world.ui.startMenuOpen) {
+          syncStatusUI();
+          renderScene();
+          pressed.clear();
+          requestAnimationFrame(tick);
+          return;
+        }
+
+        adult.atkBuffT = Math.max(0, (adult.atkBuffT ?? 0) - dt);
+        child.atkBuffT = Math.max(0, (child.atkBuffT ?? 0) - dt);
+
+        applyEquipmentStats(adult);
+        applyEquipmentStats(child);
+
+        if (world.gameOver) {
+          renderScene();
+          pressed.clear();
+          requestAnimationFrame(tick);
+          return;
+        }
+
+        if (world.ui.inventoryOpen) {
+          updateInventoryInputs();
+          syncStatusUI();
+          syncInventoryUI();
+          renderScene();
+          pressed.clear();
+          requestAnimationFrame(tick);
+          return;
+        }
+
+        if (input.pressed("KeyE")) {
+          if (!usePotion(adult, false)) showToast(adult.hp >= adult.maxHp ? "生命已满。" : "没有药剂。", 420);
+        }
+        if (input.pressed("Comma")) {
+          if (!usePotion(child, false)) showToast(child.hp >= child.maxHp ? "生命已满。" : "没有药剂。", 420);
+        }
+
+        updatePlayer(adult, dt);
+        updatePlayer(child, dt);
+        resolvePlayerVsBoxes(adult, dt);
+        resolvePlayerVsBoxes(child, dt);
+        updateDog(dt);
+        updateBoxes(dt);
+        updateEnemies(dt);
+        updateProjectiles(dt);
+        updateAttacks(dt);
+        resolvePlayerVsBoxes(adult, dt);
+        resolvePlayerVsBoxes(child, dt);
+
+        updateShards();
+        updateTriggers();
+        updateHazards(dt);
+        updateSwitches();
+        updateGateAndExits(dt);
+        updateObjectiveToasts();
+        updateCamera(dt);
+        syncStatusUI();
+        syncInventoryUI();
+
+        const scene = getScene();
+        if (scene.id === "playground" && scene.state?.arenaActive === true && scene.state?.bossDefeated !== true) {
+          const left = 980;
+          const right = 2060;
+          const clampPlayer = (p) => {
+            if (p.x < left) {
+              p.x = left;
+              p.vx = Math.max(0, p.vx);
+            }
+            if (p.x + p.w > right) {
+              p.x = right - p.w;
+              p.vx = Math.min(0, p.vx);
+            }
+          };
+          clampPlayer(adult);
+          clampPlayer(child);
+        } else if (scene.id === "street" && scene.state?.arenaActive === true && scene.state?.bossDefeated !== true) {
+          const arena = scene.state?.arena;
+          const left = arena?.left ?? 0;
+          const right = arena?.right ?? scene.w;
+          const clampPlayer = (p) => {
+            if (p.x < left) {
+              p.x = left;
+              p.vx = Math.max(0, p.vx);
+            }
+            if (p.x + p.w > right) {
+              p.x = right - p.w;
+              p.vx = Math.min(0, p.vx);
+            }
+          };
+          clampPlayer(adult);
+          clampPlayer(child);
+        }
+
+        if (!world.gameOver && (adult.hp <= 0 || child.hp <= 0)) {
+          world.gameOver = true;
+          world.gameOverText = "通关失败：迷失";
+          world.attacks.length = 0;
+          world.projectiles.length = 0;
+          world.ui.inventoryOpen = false;
+          ui.inventoryWrap.style.display = "none";
+          if (audio) audio.beep(90, 0.18, 0.03);
+        }
+
+        renderScene();
+        pressed.clear();
+        requestAnimationFrame(tick);
+      };
+
+      world.timeMs = nowMs();
+      requestAnimationFrame(tick);
+
+      showToast("游戏已启动：第一关在学校，收集碎片并解开机关前进。", 1200);
+    </script>
+  </body>
+</html>
